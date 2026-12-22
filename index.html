@@ -90,6 +90,10 @@
   .tab-btn.active{color:var(--accent)}
   .tab-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
   #tab-indicator{position:absolute;bottom:-1px;height:2px;background:var(--accent);border-radius:2px 2px 0 0;left:0;width:0;pointer-events:none}
+  .jr-btn{background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+  .jr-btn:hover{border-color:var(--accent);color:var(--accent)}
+  #jr-table tbody tr{cursor:pointer}
+  #jr-table tbody tr.picked{background:var(--accent-soft)}
   .summary-line{background:var(--accent-soft);border-radius:var(--radius-sm);padding:10px 14px;font-size:12.5px;color:var(--text);margin-bottom:14px;line-height:1.55}
   .summary-line b{font-weight:700;color:var(--accent-strong)}
 
@@ -248,6 +252,7 @@
     <button class="tab-btn active" data-tab="overview">Overview</button>
     <button class="tab-btn" data-tab="landing">Landing Pages</button>
     <button class="tab-btn" data-tab="copies">Copies</button>
+    <button class="tab-btn" data-tab="journeys">Journeys</button>
     <span id="tab-indicator"></span>
   </div>
 
@@ -298,6 +303,11 @@
             <thead><tr>
               <th>#</th>
               <th class="sortable" data-sort="name">Group</th>
+              <th class="num sortable" data-sort="send">Send</th>
+              <th class="num sortable" data-sort="clicks">Clicks</th>
+              <th class="num sortable" data-sort="ctr">CTR %</th>
+              <th class="num sortable" data-sort="sessions">Sessions</th>
+              <th class="num sortable" data-sort="stc">STC %</th>
               <th class="num sortable" data-sort="leads">Leads</th>
               <th class="num sortable" data-sort="mql">MQL</th>
               <th class="num sortable" data-sort="orders">Orders</th>
@@ -321,7 +331,7 @@
           <div class="chart-wrap"><canvas id="lp-chart"></canvas></div>
           <div class="table-wrap">
             <table id="lp-table">
-              <thead><tr><th>#</th><th>Landing Page</th><th class="num">Sessions</th><th class="num">Leads</th><th class="num">Sess&rarr;Lead</th><th class="num">MQL</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPL</th><th class="num">CPO</th></tr></thead>
+              <thead><tr><th>#</th><th>Landing Page</th><th class="num">Clicks</th><th class="num">STC %</th><th class="num">Sessions</th><th class="num">Leads</th><th class="num">Sess&rarr;Lead</th><th class="num">MQL</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPL</th><th class="num">CPO</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
@@ -339,10 +349,38 @@
           <div class="chart-wrap"><canvas id="cp-chart"></canvas></div>
           <div class="table-wrap">
             <table id="cp-table">
-              <thead><tr><th>#</th><th>Campaign &middot; Copy</th><th class="num">Leads</th><th class="num">MQL</th><th class="num">MQL&rarr;Order</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPL</th></tr></thead>
+              <thead><tr><th>#</th><th>Campaign &middot; Copy</th><th class="num">Send</th><th class="num">Clicks</th><th class="num">CTR %</th><th class="num">Leads</th><th class="num">MQL</th><th class="num">MQL&rarr;Order</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPL</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="tab-journeys" class="tab-panel" hidden>
+    <section>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Journeys &middot; eCRM and Retention</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="jr-metric" aria-label="Journey chart metric">
+              <option value="orders">Orders</option><option value="send">Total Send</option><option value="clicks">Clicks</option>
+              <option value="ctr">CTR %</option><option value="sessions">Sessions</option><option value="stc">STC %</option><option value="cost">Cost (IRR)</option>
+            </select>
+            <select id="jr-gran" aria-label="Journey chart period">
+              <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+            </select>
+            <button type="button" id="jr-export" class="jr-btn">Export to Excel</button>
+          </div>
+        </div>
+        <div id="jr-summary" class="summary-line"></div>
+        <div class="chart-wrap" style="height:280px"><canvas id="jr-chart"></canvas></div>
+        <div class="table-wrap expanded">
+          <table id="jr-table">
+            <thead><tr><th>#</th><th>Journey (campaign)</th><th class="num">Send</th><th class="num">Clicks</th><th class="num">CTR %</th><th class="num">Sessions</th><th class="num">STC %</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPO</th></tr></thead>
+            <tbody></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -469,12 +507,26 @@
   var breakdownSort = { key: 'cpl', dir: 'asc' }; // default matches the table's old fixed "best CPL first" order
   var BREAKDOWN_SORT_DEFAULT_DIR_ = { name:'asc', leads:'desc', mql:'desc', orders:'desc', cost:'desc', cpl:'asc', cpo:'asc' };
   var activeTab = 'overview';
-  var charts = { trend: null, breakdown: null, lp: null, cp: null };
+  var charts = { trend: null, breakdown: null, lp: null, cp: null, jr: null };
 
   var TYPED_METRICS = ['leads','mql','orders','cost'];
   var METRIC_LABELS = { cost:'Cost (IRR)', impressions:'Impressions', clicks:'Clicks', sessions:'Sessions',
     leads:'Leads', mql:'MQL', orders:'Orders', sms:'SMS Sent',
-    cpl:'CPL', cpo:'CPO', cpmql:'CPMQL' };
+    cpl:'CPL', cpo:'CPO', cpmql:'CPMQL',
+    send:'Total Send (impr. + SMS)', ctr:'CTR %', stc:'STC %' };
+  // Rates count only rows that have BOTH numbers, so a send with no click figure does not drag CTR to zero.
+  var PCT_ = { ctr:{ num:'clicks', den:'send' }, stc:{ num:'sessions', den:'clicks' } };
+  function sendOf(row){ return (field(row,'impressions')||0) + (field(row,'sms')||0); }
+  function partOf(row, k){ return k === 'send' ? sendOf(row) : (field(row,k)||0); }
+  function addPairs(acc, row){
+    Object.keys(PCT_).forEach(function(k){
+      var n = partOf(row, PCT_[k].num), d = partOf(row, PCT_[k].den);
+      if (n > 0 && d > 0){ acc[k+'N'] = (acc[k+'N']||0) + n; acc[k+'D'] = (acc[k+'D']||0) + d; }
+    });
+  }
+  function pctFrom(acc, k){ return acc[k+'D'] ? acc[k+'N'] / acc[k+'D'] * 100 : null; }
+  function fmtPctVal(v){ return v === null || v === undefined || !isFinite(v) ? '—' : v.toFixed(Math.abs(v) < 1 ? 2 : 1) + '%'; }
+  function fmtCount(v){ return v ? fmtNum(v) : '—'; }
 
   var els = {};
   ['status-dot','status-text','settings-panel','endpoint-input','endpoint-label','empty-state','empty-title','empty-desc','error-state','error-detail',
@@ -922,7 +974,7 @@
     els.brandSelect.value = currentBrand;
 
     if (!els.trendMetricSelect.options.length){
-      ['leads','mql','orders','cost','sessions','impressions','clicks','cpl','cpo','cpmql'].forEach(function(m){
+      ['leads','mql','orders','cost','send','clicks','ctr','sessions','stc','sms','impressions','cpl','cpo','cpmql'].forEach(function(m){
         var o = document.createElement('option'); o.value = m; o.textContent = METRIC_LABELS[m];
         els.trendMetricSelect.appendChild(o);
       });
@@ -942,7 +994,10 @@
       t.sessions += field(row,'sessions')||0;
       t.sms += field(row,'sms')||0;
       TYPED_METRICS.forEach(function(m){ t[m] += metricValue(row,m); });
+      addPairs(t, row);
     });
+    t.send = t.impressions + t.sms;
+    t.ctr = pctFrom(t, 'ctr'); t.stc = pctFrom(t, 'stc');
     t.cpl = t.leads ? t.cost/t.leads : 0;
     t.cpo = t.orders ? t.cost/t.orders : 0;
     t.cpmql = t.mql ? t.cost/t.mql : 0;
@@ -953,21 +1008,27 @@
 
   function renderTiles(rows){
     var t = computeTotals(rows);
-    var order = ['cost','impressions','clicks','sessions','leads','mql','orders','sms','cpl','cpo','cpmql'];
+    var order = ['cost','send','sms','impressions','clicks','ctr','sessions','stc','leads','mql','orders','cpl','cpo','cpmql'];
     els.tiles.innerHTML = '';
     order.forEach(function(k){
       var actual = t[k];
-      var alwaysShow = (k === 'orders' || k === 'cpo'); // the two numbers the team always looks for
+      var alwaysShow = ['send','clicks','ctr','sessions','stc','orders','cpo'].indexOf(k) !== -1; // the numbers the team always looks for
+      var isPct = !!PCT_[k];
       var info = TARGETABLE_METRICS[k] ? periodTargetInfo(k) : null;
       var hasTarget = !!(info && info.target > 0);
       if (!actual && !alwaysShow && !hasTarget) return; // hide tiles with neither data nor a target for the current filter
-      var isDerived = (k==='cpl'||k==='cpo'||k==='cpmql');
+      var isDerived = (k==='cpl'||k==='cpo'||k==='cpmql'||isPct);
       var tile = document.createElement('div');
       tile.className = 'tile' + (isDerived ? ' derived' : '');
       var html = '<div class="label">'+METRIC_LABELS[k]+'</div>'+
         '<div class="value tabular"></div>';
 
-      if (!actual && alwaysShow && (k === 'cpo' || !hasTarget)){
+      if (!actual && ['send','clicks','ctr','sessions','stc'].indexOf(k) !== -1){
+        html += '<div class="target-line">' + (isPct ? 'No row has both numbers in this range' : 'Not entered in this range') + '</div>';
+        if (hasTarget) html += '<div class="target-line">Target ' + fmtNum(info.target) + '</div>';
+      } else if (isPct){
+        html += '<div class="target-line">' + (k === 'ctr' ? 'Clicks ÷ Total Send' : 'Sessions ÷ Clicks') + '</div>';
+      } else if (!actual && alwaysShow && (k === 'cpo' || !hasTarget)){
         // nothing recorded: say so instead of showing a 0% "attainment" (a zero CPO would read as perfect)
         html += '<div class="target-line">' + (k === 'cpo' ? (t.cost ? 'No orders in this range' : 'No cost recorded in this range') : 'No orders in this range') + '</div>';
       } else if (info && info.target > 0){
@@ -981,7 +1042,8 @@
       }
       tile.innerHTML = html;
       els.tiles.appendChild(tile);
-      animateValue(tile.querySelector('.value'), actual, isDerived ? fmtRatio : fmtNum);
+      if (!actual && ['send','clicks','ctr','sessions','stc'].indexOf(k) !== -1) tile.querySelector('.value').textContent = '—';
+      else animateValue(tile.querySelector('.value'), actual, isPct ? fmtPctVal : (isDerived ? fmtRatio : fmtNum));
     });
     animateTileEntrance(els.tiles);
   }
@@ -1041,11 +1103,15 @@
       var b = bucketDate(d, trendGranularity);
       var bucket = buckets[b.key];
       if (!bucket) return; // outside the selected range
-      if (isRatioMetric){
+      if (PCT_[trendMetric]){
+        addPairs(bucket, row);
+      } else if (trendMetric === 'send'){
+        bucket.value += sendOf(row);
+      } else if (isRatioMetric){
         bucket.cost += metricValue(row,'cost');
         var denom = trendMetric==='cpl' ? 'leads' : (trendMetric==='cpo' ? 'orders' : 'mql');
         bucket.count += metricValue(row,denom);
-      } else if (['impressions','clicks','sessions'].indexOf(trendMetric) !== -1){
+      } else if (['impressions','clicks','sessions','sms'].indexOf(trendMetric) !== -1){
         bucket.value += field(row,trendMetric)||0;
       } else {
         bucket.value += metricValue(row,trendMetric);
@@ -1056,7 +1122,7 @@
     order.forEach(function(key){
       var b = buckets[key];
       labels.push(b.label);
-      values.push(isRatioMetric ? (b.count ? Math.round(b.cost/b.count) : 0) : b.value);
+      values.push(PCT_[trendMetric] ? pctFrom(b, trendMetric) : (isRatioMetric ? (b.count ? Math.round(b.cost/b.count) : 0) : b.value));
       if (isTargetable) targetValues.push(bucketTargetFor(b, trendMetric, isRatioMetric));
     });
     // Forecast (checkbox, top right of the chart): ONE extra bucket after the real ones — the next week. Actual/Target stay null there (Chart.js breaks the line on
@@ -1089,7 +1155,7 @@
     var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
     var faint = getComputedStyle(document.body).getPropertyValue('--text-faint').trim();
     var warn = getComputedStyle(document.body).getPropertyValue('--warn').trim();
-    var fmtLabel = isRatioMetric ? fmtRatio : fmtNum;
+    var fmtLabel = PCT_[trendMetric] ? fmtPctVal : (isRatioMetric ? fmtRatio : fmtNum);
     // A 1-2 point range (e.g. "Last day with data") renders as a near-invisible dot at the default
     // radius — size points up so a sparse range is still clearly visible, not just technically present.
     // Markers fade out only past a genuinely dense range (60+ points, e.g. daily-granularity QTD).
@@ -1143,9 +1209,12 @@
     rows.forEach(function(row){
       var key = keyFn(row);
       if (key === null) return;
-      if (!groups[key]) groups[key] = { sessions:0, leads:0, mql:0, orders:0, cost:0 };
+      if (!groups[key]) groups[key] = { sessions:0, leads:0, mql:0, orders:0, cost:0, send:0, clicks:0 };
       var g = groups[key];
-      if (opts.sessions) g.sessions += field(row,'sessions')||0;
+      g.sessions += field(row,'sessions')||0;
+      g.clicks += field(row,'clicks')||0;
+      g.send += sendOf(row);
+      addPairs(g, row);
       g.leads += metricValue(row,'leads');
       g.mql += metricValue(row,'mql');
       g.orders += metricValue(row,'orders');
@@ -1154,6 +1223,7 @@
     var list = Object.keys(groups).map(function(k){
       var g = groups[k];
       g.name = k;
+      g.ctr = pctFrom(g, 'ctr'); g.stc = pctFrom(g, 'stc');
       g.cpl = g.leads ? g.cost/g.leads : 0;
       g.cpo = g.orders ? g.cost/g.orders : 0;
       g.sessLead = g.sessions ? g.leads/g.sessions : 0;
@@ -1195,7 +1265,7 @@
         var an = (a.name||'').toLowerCase(), bn = (b.name||'').toLowerCase();
         return mul * (an<bn?-1:(an>bn?1:0));
       }
-      return mul * (a[key] - b[key]);
+      return mul * ((a[key] === null ? -1 : a[key]) - (b[key] === null ? -1 : b[key]));
     });
     return sorted;
   }
@@ -1221,8 +1291,10 @@
     tbody.innerHTML = '';
     list.forEach(function(g, i){
       var tr = document.createElement('tr');
-      if (!g.leads) tr.className = 'zero';
+      if (!g.leads && !g.orders && !g.send) tr.className = 'zero';
       tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>'+
+        '<td class="num">'+fmtCount(g.send)+'</td><td class="num">'+fmtCount(g.clicks)+'</td><td class="num">'+fmtPctVal(g.ctr)+'</td>'+
+        '<td class="num">'+fmtCount(g.sessions)+'</td><td class="num">'+fmtPctVal(g.stc)+'</td>'+
         '<td class="num">'+fmtNum(g.leads)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
         '<td class="num">'+fmtNum(g.orders)+'</td><td class="num">'+fmtNum(g.cost)+'</td>'+
         '<td class="num">'+fmtRatio(g.cpl)+'</td><td class="num">'+fmtRatio(g.cpo)+'</td>';
@@ -1241,6 +1313,7 @@
       var tr = document.createElement('tr');
       if (!g.leads) tr.className = 'zero';
       tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>'+
+        '<td class="num">'+fmtCount(g.clicks)+'</td><td class="num">'+fmtPctVal(g.stc)+'</td>'+
         '<td class="num">'+fmtNum(g.sessions)+'</td><td class="num">'+fmtNum(g.leads)+'</td>'+
         '<td class="num">'+fmtPct(g.sessLead)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
         '<td class="num">'+fmtNum(g.orders)+'</td><td class="num">'+fmtNum(g.cost)+'</td>'+
@@ -1270,6 +1343,7 @@
       var tr = document.createElement('tr');
       if (!g.leads) tr.className = 'zero';
       tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>'+
+        '<td class="num">'+fmtCount(g.send)+'</td><td class="num">'+fmtCount(g.clicks)+'</td><td class="num">'+fmtPctVal(g.ctr)+'</td>'+
         '<td class="num">'+fmtNum(g.leads)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
         '<td class="num">'+fmtPct(g.mqlOrder)+'</td><td class="num">'+fmtNum(g.orders)+'</td>'+
         '<td class="num">'+fmtNum(g.cost)+'</td><td class="num">'+fmtRatio(g.cpl)+'</td>';
@@ -1285,10 +1359,106 @@
     drawBarChart('cp-chart', top.map(function(g){return g.name;}), top.map(function(g){return g.cpl;}), 'cp');
   }
 
+  // ---------- Journeys: eCRM / Retention rows, one journey per campaign name (any case) ----------
+  var jrMetric = 'orders', jrGran = 'daily', jrPicked = null, jrList = [];
+  var JR_COLS_ = [['send','Send'],['clicks','Clicks'],['ctr','CTR %'],['sessions','Sessions'],['stc','STC %'],['orders','Orders'],['cost','Cost'],['cpo','CPO']];
+  function isJourneyRow(row){ var k = chanKey(field(row,'channelType')); return k === 'ecrm' || k === 'retention'; }
+  function journeyKey(row){ return String(field(row,'campaign') || '').trim().toLowerCase() || '(no journey named)'; }
+  function journeyStats(rows){
+    var groups = {};
+    rows.forEach(function(row){
+      var key = journeyKey(row);
+      var g = groups[key] || (groups[key] = { key:key, name:String(field(row,'campaign') || '').trim() || '(no journey named)', send:0, clicks:0, sessions:0, orders:0, cost:0 });
+      g.send += sendOf(row); g.clicks += field(row,'clicks')||0; g.sessions += field(row,'sessions')||0;
+      g.orders += metricValue(row,'orders'); g.cost += metricValue(row,'cost');
+      addPairs(g, row);
+    });
+    return Object.keys(groups).map(function(k){
+      var g = groups[k];
+      g.ctr = pctFrom(g, 'ctr'); g.stc = pctFrom(g, 'stc'); g.cpo = g.orders && g.cost ? g.cost/g.orders : 0;
+      return g;
+    }).sort(function(a,b){ return (b.orders - a.orders) || (b.send - a.send); });
+  }
+  function jrCell(k, g){ return PCT_[k] ? fmtPctVal(g[k]) : fmtCount(g[k]); }
+  function renderJourneysTab(rows){
+    var jr = rows.filter(isJourneyRow);
+    jrList = journeyStats(jr);
+    if (jrPicked && !jrList.some(function(g){ return g.key === jrPicked; })) jrPicked = null;
+    var sends = jr.reduce(function(t,r){ return t + sendOf(r); }, 0), clicks = jr.reduce(function(t,r){ return t + (field(r,'clicks')||0); }, 0);
+    var orders = jr.reduce(function(t,r){ return t + metricValue(r,'orders'); }, 0);
+    document.getElementById('jr-summary').innerHTML = jr.length
+      ? '<b>'+jrList.length+'</b> journeys &middot; Send '+fmtCount(sends)+' &middot; Clicks '+fmtCount(clicks)+' &middot; Orders '+fmtCount(orders)+
+        (clicks ? '' : '<br>No click figures are entered for these rows in this range, so CTR and STC are empty.')
+      : 'No eCRM or Retention rows for these filters.';
+    var tbody = document.querySelector('#jr-table tbody');
+    tbody.innerHTML = '';
+    jrList.forEach(function(g, i){
+      var tr = document.createElement('tr');
+      if (g.key === jrPicked) tr.className = 'picked';
+      tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>' +
+        JR_COLS_.map(function(c){ return '<td class="num">'+jrCell(c[0], g)+'</td>'; }).join('');
+      tr.addEventListener('click', function(){ jrPicked = jrPicked === g.key ? null : g.key; renderJourneysTab(filteredRows()); });
+      tbody.appendChild(tr);
+    });
+    renderJourneyChart(jr);
+  }
+  function renderJourneyChart(jr){
+    var range = dateRangeFor(dateFilter);
+    if (!range) return;
+    var order = [], labels = {}, cur = range.from;
+    while (cur <= range.to){ var b = bucketDate(cur, jrGran); if (!labels[b.key]){ labels[b.key] = b.label; order.push(b.key); } cur = isoAddDays(cur,1); }
+    // the five biggest journeys for the chosen metric (a rate ranks by the volume under it), or the clicked one
+    var rankBy = jrMetric === 'ctr' ? 'send' : (jrMetric === 'stc' ? 'clicks' : jrMetric);
+    var shown = jrPicked ? jrList.filter(function(g){ return g.key === jrPicked; })
+      : jrList.filter(function(g){ return PCT_[jrMetric] ? g[jrMetric] !== null : g[jrMetric] > 0; }).sort(function(a,b){ return b[rankBy] - a[rankBy]; }).slice(0,5);
+    var colors = ['#4f8cff','#2fbf8f','#f0a63a','#d9647f','#9b7bf0'];
+    var datasets = shown.map(function(g, i){
+      var acc = {};
+      jr.forEach(function(row){
+        if (journeyKey(row) !== g.key) return;
+        var key = bucketDate(field(row,'date'), jrGran).key;
+        if (!labels[key]) return;
+        var a = acc[key] || (acc[key] = { value:0 });
+        if (PCT_[jrMetric]) addPairs(a, row);
+        else a.value += jrMetric === 'send' ? sendOf(row) : metricValue(row, jrMetric);
+      });
+      return { label:g.name, borderColor:colors[i], backgroundColor:colors[i], tension:.3, pointRadius: order.length > 45 ? 0 : 3,
+        data: order.map(function(k){ return PCT_[jrMetric] ? (acc[k] ? pctFrom(acc[k], jrMetric) : null) : (acc[k] ? acc[k].value : 0); }) };
+    });
+    var css = getComputedStyle(document.body);
+    var textColor = css.getPropertyValue('--text-dim').trim(), gridColor = css.getPropertyValue('--border').trim();
+    if (charts.jr) charts.jr.destroy();
+    charts.jr = new Chart(document.getElementById('jr-chart'), {
+      type:'line', data:{ labels: order.map(function(k){ return labels[k]; }), datasets: datasets },
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ display:true, position:'top', labels:{ color:textColor, boxWidth:12, font:{ size:10.5 } } },
+          tooltip:{ callbacks:{ label:function(c){ return c.dataset.label + ': ' + (PCT_[jrMetric] ? fmtPctVal(c.parsed.y) : fmtNum(c.parsed.y)); } } } },
+        scales:{ x:{ ticks:{ color:textColor, maxRotation:0, autoSkip:true }, grid:{ display:false } },
+                 y:{ ticks:{ color:textColor }, grid:{ color:gridColor }, beginAtZero:true } } }
+    });
+  }
+  function exportJourneys(){
+    var run = function(){
+      var range = dateRangeFor(dateFilter);
+      var head = ['Journey'].concat(JR_COLS_.map(function(c){ return c[1]; }));
+      var body = jrList.map(function(g){ return [g.name].concat(JR_COLS_.map(function(c){ var v = g[c[0]]; return v === null || v === 0 ? '' : Math.round(v*100)/100; })); });
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(body)), 'Journeys');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Line', LINES[lineFilter].label], ['From', jalaaliLabel(range.from)], ['To', jalaaliLabel(range.to)], ['Rows included', 'Channel Type eCRM or Retention']]), 'Filters');
+      XLSX.writeFile(wb, 'medical-journeys-' + lineFilter + '-' + range.from + '_' + range.to + '.xlsx');
+    };
+    if (window.XLSX) return run();
+    var tag = document.createElement('script');
+    tag.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    tag.onload = run;
+    tag.onerror = function(){ setStatus('error', 'Could not load the Excel library'); };
+    document.head.appendChild(tag);
+  }
+
   function switchTab(tab){
     activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.toggle('active', b.dataset.tab === tab); });
-    ['overview','landing','copies'].forEach(function(t){ document.getElementById('tab-'+t).hidden = (t !== tab); });
+    ['overview','landing','copies','journeys'].forEach(function(t){ document.getElementById('tab-'+t).hidden = (t !== tab); });
     positionTabIndicator(true);
     var panel = document.getElementById('tab-'+tab);
     if (!REDUCE_MOTION && HAS_GSAP) gsap.fromTo(panel, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: .25, ease: 'power2.out' });
@@ -1300,6 +1470,7 @@
     if (activeTab === 'overview'){ renderTiles(rows); renderTrend(rows); renderBreakdown(rows); }
     else if (activeTab === 'landing'){ renderLandingPagesTab(rows); }
     else if (activeTab === 'copies'){ renderCopiesTab(rows); }
+    else if (activeTab === 'journeys'){ renderJourneysTab(rows); }
   }
 
   function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -1326,7 +1497,7 @@
 
   // Numbers that arrive as text (pasted "1,200", Persian digits, "-", an error like #N/A) must not poison the sums:
   // convert them here once, count what could not be read, and mention it in the status line.
-  var TEXT_FIELDS_ = { date:1, source:1, medium:1, channelType:1, campaign:1, landingPage:1, copy:1, brand:1 };
+  var TEXT_FIELDS_ = { date:1, source:1, medium:1, channelType:1, campaign:1, utmTerm:1, utmContent:1, landingPage:1, copy:1, brand:1 };
   var coercedBad = 0;
   function toNum(v){
     if (typeof v === 'number') return isFinite(v) ? v : (coercedBad++, 0);
@@ -1382,7 +1553,7 @@
   // data/targets/channel list is valid for the new one, so every derived bit of state resets.
   function resetForLineSwitch(){
     RAW = null; TARGETS = null; CHANNEL_TYPES = []; anchorISO = null; minISO = null;
-    customFrom = null; customTo = null; channelTypeFilter = ''; brandFilter = ''; smFilter = null;
+    customFrom = null; customTo = null; channelTypeFilter = ''; brandFilter = ''; smFilter = null; jrPicked = null;
   }
 
   function load(isManual){
@@ -1433,6 +1604,9 @@
   els.trendMetricSelect.addEventListener('change', function(){ trendMetric = els.trendMetricSelect.value; renderTrend(filteredRows()); });
   els.trendGranularitySelect.addEventListener('change', function(){ trendGranularity = els.trendGranularitySelect.value; renderTrend(filteredRows()); });
   els.forecastToggle.addEventListener('change', function(){ forecastOn = els.forecastToggle.checked; renderTrend(filteredRows()); });
+  document.getElementById('jr-metric').addEventListener('change', function(){ jrMetric = this.value; renderJourneysTab(filteredRows()); });
+  document.getElementById('jr-gran').addEventListener('change', function(){ jrGran = this.value; renderJourneysTab(filteredRows()); });
+  document.getElementById('jr-export').addEventListener('click', exportJourneys);
   els.breakdownDimSelect.addEventListener('change', function(){ breakdownDim = els.breakdownDimSelect.value; renderBreakdown(filteredRows()); });
   document.querySelectorAll('#breakdown-table th.sortable').forEach(function(th){
     th.addEventListener('click', function(){
