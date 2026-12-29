@@ -162,6 +162,22 @@
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:720px){.grid-2{grid-template-columns:1fr}}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+
+  /* Frozen first columns (# and name): the row stays identifiable while the table scrolls sideways */
+  .table-wrap table th{z-index:2}
+  .table-wrap table th:nth-child(1), .table-wrap table td:nth-child(1){position:sticky;left:0;width:44px;min-width:44px;max-width:44px;padding-left:8px;padding-right:4px;box-sizing:border-box}
+  .table-wrap table th:nth-child(2), .table-wrap table td:nth-child(2){position:sticky;left:44px;min-width:180px;max-width:300px;white-space:normal;overflow:visible;overflow-wrap:anywhere;box-shadow:inset -1px 0 0 var(--border)}
+  .table-wrap table th:nth-child(-n+2){z-index:3}
+  .table-wrap table tbody td:nth-child(-n+2){z-index:1;background:var(--surface)}
+  .table-wrap table tbody tr:hover td:nth-child(-n+2){background:var(--surface-2)}
+  .table-wrap table tbody tr.selected td:nth-child(-n+2){background:color-mix(in srgb, var(--accent) 18%, var(--surface))}
+  .table-wrap table tbody tr.picked td:nth-child(-n+2){background:var(--accent-soft)}
+  /* faded rows: fade the text, not the row, or scrolled columns would show through the frozen ones */
+  .table-wrap table tbody tr.zero{opacity:1}
+  .table-wrap table tbody tr.zero td{color:var(--text-faint)}
+  @media (max-width:720px){
+    .table-wrap table th:nth-child(2), .table-wrap table td:nth-child(2){width:128px;min-width:128px;max-width:128px}
+  }
 </style>
 </head>
 <body>
