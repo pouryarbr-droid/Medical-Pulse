@@ -90,10 +90,6 @@
   .tab-btn.active{color:var(--accent)}
   .tab-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
   #tab-indicator{position:absolute;bottom:-1px;height:2px;background:var(--accent);border-radius:2px 2px 0 0;left:0;width:0;pointer-events:none}
-  .jr-btn{background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
-  .jr-btn:hover{border-color:var(--accent);color:var(--accent)}
-  #jr-table tbody tr{cursor:pointer}
-  #jr-table tbody tr.picked{background:var(--accent-soft)}
   .summary-line{background:var(--accent-soft);border-radius:var(--radius-sm);padding:10px 14px;font-size:12.5px;color:var(--text);margin-bottom:14px;line-height:1.55}
   .summary-line b{font-weight:700;color:var(--accent-strong)}
 
@@ -162,6 +158,22 @@
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:720px){.grid-2{grid-template-columns:1fr}}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+
+  .head-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .export-btn{min-height:34px;white-space:nowrap}
+  .tile-group-title{grid-column:1/-1;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin-top:10px}
+  .tile-group-title:first-child{margin-top:0}
+  .tile.missing .value{color:var(--text-faint)}
+  .table-wrap.wide{overflow-x:auto}
+  .table-wrap.wide table{min-width:max-content}
+  .table-wrap.wide th,.table-wrap.wide td{white-space:nowrap;padding-left:10px;padding-right:10px}
+  .table-wrap td.name{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  tr.clickable{cursor:pointer}
+  tr.selected td{background:color-mix(in srgb, var(--accent) 18%, transparent)}
+  .table-note{font-size:12px;color:var(--text-faint);margin:10px 0}
+  .chart-wrap.series{position:relative;height:320px}
+  .chart-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 20px;color:var(--text-dim);margin:0}
+  .chart-empty[hidden]{display:none}
 
   /* Frozen first columns (# and name): the row stays identifiable while the table scrolls sideways */
   .table-wrap table th{z-index:2}
@@ -302,42 +314,23 @@
       <div class="panel">
         <div class="panel-head">
           <h3>Breakdown</h3>
-          <select id="breakdown-dim-select">
-            <option value="channelType">Channel Type</option>
-            <option value="brand">Brand</option>
-            <option value="source">Source</option>
-            <option value="sourceMedium">Source / Medium</option>
-            <option value="campaign">Campaign</option>
-            <option value="landingPage">Landing Page</option>
-            <option value="copy">Copy</option>
-            <option value="utmTerm" data-needs="utmTerm">UTM Term</option>
-            <option value="utmContent" data-needs="utmContent">UTM Content</option>
-          </select>
+          <div class="head-controls">
+            <select id="breakdown-dim-select">
+              <option value="channelType">Channel Type</option>
+              <option value="brand">Brand</option>
+              <option value="source">Source</option>
+              <option value="sourceMedium">Source / Medium</option>
+              <option value="campaign">Campaign</option>
+              <option value="landingPage">Landing Page</option>
+              <option value="copy">Copy</option>
+              <option value="utmTerm" data-needs="utmTerm">UTM Term</option>
+              <option value="utmContent" data-needs="utmContent">UTM Content</option>
+            </select>
+            <button type="button" class="ghost export-btn" data-export="breakdown">Export to Excel</button>
+          </div>
         </div>
-        <div class="table-wrap expanded">
-          <table id="breakdown-table">
-            <thead><tr>
-              <th>#</th>
-              <th class="sortable" data-sort="name">Group</th>
-              <th class="num sortable" data-sort="send">Send</th>
-              <th class="num sortable" data-sort="clicks">Clicks</th>
-              <th class="num sortable" data-sort="ctr">CTR %</th>
-              <th class="num sortable" data-sort="sessions">Sessions</th>
-              <th class="num sortable" data-sort="stc">STC %</th>
-              <th class="num sortable" data-sort="leads">Leads</th>
-              <th class="num sortable" data-sort="mql">MQL</th>
-              <th class="num sortable" data-sort="orders">Orders</th>
-              <th class="num sortable" data-sort="cost">Cost</th>
-              <th class="num sortable" data-sort="cpl">CPL</th>
-              <th class="num sortable" data-sort="cpo">CPO</th>
-              <th class="num sortable" data-sort="gmv">GMV</th>
-              <th class="num sortable" data-sort="revenue">Revenue</th>
-              <th class="num sortable" data-sort="roi">ROI %</th>
-              <th class="num sortable" data-sort="roas">ROAS %</th>
-            </tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <div class="table-wrap expanded wide"><table id="breakdown-table"><thead></thead><tbody></tbody></table></div>
+        <p class="table-note">Rates such as CTR, STC, LTS, CPM, CPC and CPS count only rows that have both numbers. A dash means there is no data.</p>
       </div>
     </section>
   </div>
@@ -345,17 +338,18 @@
   <div id="tab-landing" class="tab-panel" hidden>
     <section>
       <div class="panel">
-        <div class="panel-head"><h3>Landing Pages Performance</h3></div>
-        <div id="lp-summary" class="summary-line"></div>
-        <div class="grid-2">
-          <div class="chart-wrap"><canvas id="lp-chart"></canvas></div>
-          <div class="table-wrap">
-            <table id="lp-table">
-              <thead><tr><th>#</th><th>Landing Page</th><th class="num">Clicks</th><th class="num">STC %</th><th class="num">Sessions</th><th class="num">Leads</th><th class="num">Sess&rarr;Lead</th><th class="num">MQL</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPL</th><th class="num">CPO</th></tr></thead>
-              <tbody></tbody>
-            </table>
+        <div class="panel-head">
+          <h3>Landing Pages Performance</h3>
+          <div class="head-controls">
+            <select id="lp-metric" aria-label="Trend metric"><option value="orders">Orders</option><option value="clicks">Clicks</option><option value="sessions">Sessions</option><option value="stc">STC %</option><option value="lts">LTS %</option><option value="leads">Leads</option></select>
+            <select id="lp-gran" aria-label="Trend steps"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+            <button type="button" class="ghost export-btn" data-export="landing">Export to Excel</button>
           </div>
         </div>
+        <div id="lp-summary" class="summary-line"></div>
+        <div class="chart-wrap series"><canvas id="lp-chart"></canvas><p id="lp-empty" class="chart-empty" hidden></p></div>
+        <p class="table-note">The chart shows the five biggest. Click a row to see only that one; click it again to go back.</p>
+        <div class="table-wrap wide"><table id="lp-table"><thead></thead><tbody></tbody></table></div>
       </div>
     </section>
   </div>
@@ -363,17 +357,18 @@
   <div id="tab-copies" class="tab-panel" hidden>
     <section>
       <div class="panel">
-        <div class="panel-head"><h3>Copies Performance</h3></div>
-        <div id="cp-summary" class="summary-line"></div>
-        <div class="grid-2">
-          <div class="chart-wrap"><canvas id="cp-chart"></canvas></div>
-          <div class="table-wrap">
-            <table id="cp-table">
-              <thead><tr><th>#</th><th>Campaign &middot; Copy</th><th class="num">Send</th><th class="num">Clicks</th><th class="num">CTR %</th><th class="num">Leads</th><th class="num">MQL</th><th class="num">MQL&rarr;Order</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPL</th></tr></thead>
-              <tbody></tbody>
-            </table>
+        <div class="panel-head">
+          <h3>Copies Performance</h3>
+          <div class="head-controls">
+            <select id="cp-metric" aria-label="Trend metric"><option value="orders">Orders</option><option value="send">Impressions / Send</option><option value="clicks">Clicks</option><option value="ctr">CTR %</option><option value="leads">Leads</option></select>
+            <select id="cp-gran" aria-label="Trend steps"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+            <button type="button" class="ghost export-btn" data-export="copies">Export to Excel</button>
           </div>
         </div>
+        <div id="cp-summary" class="summary-line"></div>
+        <div class="chart-wrap series"><canvas id="cp-chart"></canvas><p id="cp-empty" class="chart-empty" hidden></p></div>
+        <p class="table-note">The chart shows the five biggest. Click a row to see only that one; click it again to go back.</p>
+        <div class="table-wrap wide"><table id="cp-table"><thead></thead><tbody></tbody></table></div>
       </div>
     </section>
   </div>
@@ -391,17 +386,12 @@
             <select id="jr-gran" aria-label="Journey chart period">
               <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
             </select>
-            <button type="button" id="jr-export" class="jr-btn">Export to Excel</button>
+            <button type="button" class="ghost export-btn" data-export="journeys">Export to Excel</button>
           </div>
         </div>
         <div id="jr-summary" class="summary-line"></div>
         <div class="chart-wrap" style="height:280px"><canvas id="jr-chart"></canvas></div>
-        <div class="table-wrap expanded">
-          <table id="jr-table">
-            <thead><tr><th>#</th><th>Journey (campaign)</th><th class="num">Send</th><th class="num">Clicks</th><th class="num">CTR %</th><th class="num">Sessions</th><th class="num">STC %</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPO</th><th class="num">GMV</th><th class="num">Revenue</th><th class="num">ROI %</th><th class="num">ROAS %</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <div class="table-wrap expanded wide"><table id="jr-table"><thead></thead><tbody></tbody></table></div>
       </div>
     </section>
   </div>
@@ -520,21 +510,51 @@
     return k === chanKey(channelTypeFilter);
   }
   var brandFilter = ''; // only meaningful on E-visit today — Appointment has no Brand column, filter is inert there
-  var trendMetric = 'leads';
+  var trendMetric = 'orders';
   var trendGranularity = 'daily'; // daily | weekly | monthly | yearly
   var forecastOn = false; // the "Forecast" checkbox on the trend chart
   var breakdownDim = 'channelType';
-  var breakdownSort = { key: 'cpl', dir: 'asc' }; // default matches the table's old fixed "best CPL first" order
-  var BREAKDOWN_SORT_DEFAULT_DIR_ = { name:'asc', leads:'desc', mql:'desc', orders:'desc', cost:'desc', cpl:'asc', cpo:'asc', gmv:'desc', revenue:'desc', roi:'desc', roas:'desc' };
   var activeTab = 'overview';
   var charts = { trend: null, breakdown: null, lp: null, cp: null, jr: null };
 
-  var TYPED_METRICS = ['leads','mql','orders','cost'];
-  var METRIC_LABELS = { cost:'Cost (IRR)', impressions:'Impressions', clicks:'Clicks', sessions:'Sessions',
-    leads:'Leads', mql:'MQL', orders:'Orders', sms:'SMS Sent',
-    cpl:'CPL', cpo:'CPO', cpmql:'CPMQL',
-    gmv:'GMV (IRR)', revenue:'Revenue (IRR)', roi:'ROI %', roas:'ROAS %',
-    send:'Total Send (impr. + SMS)', ctr:'CTR %', stc:'STC %' };
+  // One registry drives the tiles, the trend chart, every table and the Excel export (same pattern as Cardio Pulse).
+  //  num/den = a rate (num / den). paired = only rows that have BOTH numbers are counted, because an empty cell
+  //            arrives as 0 and would otherwise drag a rate down (or push a cost-per up).
+  var METRICS = {
+    cost:       { label:'Cost (IRR)', lower:true },
+    gmv:        { label:'GMV (IRR)' },
+    revenue:    { label:'Revenue (IRR)' },
+    roi:        { label:'ROI %', fmt:'pct' },
+    roas:       { label:'ROAS %', fmt:'pct' },
+    send:       { label:'Total Send (impr. + SMS)' },
+    sms:        { label:'SMS Sent' },
+    impressions:{ label:'Impressions', optional:true },
+    clicks:     { label:'Clicks' },
+    sessions:   { label:'Sessions' },
+    leads:      { label:'Leads' },
+    mql:        { label:'MQL' },
+    orders:     { label:'Orders' },
+    ctr:        { label:'CTR %', fmt:'pct', num:'clicks', den:'send', paired:true },
+    stc:        { label:'STC %', fmt:'pct', num:'sessions', den:'clicks', paired:true },
+    lts:        { label:'LTS %', fmt:'pct', num:'leads', den:'sessions', paired:true },
+    qs:         { label:'QS % (Lead → MQL)', fmt:'pct', num:'mql', den:'leads' },
+    crMqlOrder: { label:'MQL → Order %', fmt:'pct', num:'orders', den:'mql' },
+    cpm:        { label:'CPM', num:'cost', den:'send', scale:1000, paired:true, lower:true },
+    cpc:        { label:'CPC', num:'cost', den:'clicks', paired:true, lower:true },
+    cps:        { label:'CPS (per session)', num:'cost', den:'sessions', paired:true, lower:true },
+    cpl:        { label:'CPL', num:'cost', den:'leads', lower:true },
+    cpmql:      { label:'CPMQL', num:'cost', den:'mql', lower:true },
+    cpo:        { label:'CPO', num:'cost', den:'orders', lower:true }
+  };
+  var TILE_GROUPS = [
+    { title:'Money', keys:['cost','gmv','revenue','roi','roas'] },
+    { title:'Funnel volume', keys:['send','sms','impressions','clicks','sessions','leads','mql','orders'] },
+    { title:'Conversion, step to step', keys:['ctr','stc','lts','qs','crMqlOrder'] },
+    { title:'Cost per step', keys:['cpm','cpc','cps','cpl','cpmql','cpo'] }
+  ];
+  var BASE_SUMS = ['cost','impressions','sms','clicks','sessions','leads','mql','orders'];
+  var PAIRED_KEYS = Object.keys(METRICS).filter(function(k){ return METRICS[k].paired; });
+
   // Money: GMV = orders x average order value, Revenue = GMV x revenue share, ROAS = Revenue / Cost, ROI = (Revenue - Cost) / Cost.
   // Both inputs come from each sheet's "KPI Inputs" tab. null = cannot be calculated, shown as a dash.
   var INPUTS = null;       // { aov, share } of the line on screen; null = the sheet's script does not send it yet
@@ -562,26 +582,54 @@
     return 'No cost recorded in this range';
   }
 
-  // Rates count only rows that have BOTH numbers, so a send with no click figure does not drag CTR to zero.
-  var PCT_ = { ctr:{ num:'clicks', den:'send' }, stc:{ num:'sessions', den:'clicks' } };
   function sendOf(row){ return (field(row,'impressions')||0) + (field(row,'sms')||0); }
-  function partOf(row, k){ return k === 'send' ? sendOf(row) : (field(row,k)||0); }
-  function addPairs(acc, row){
-    Object.keys(PCT_).forEach(function(k){
-      var n = partOf(row, PCT_[k].num), d = partOf(row, PCT_[k].den);
-      if (n > 0 && d > 0){ acc[k+'N'] = (acc[k+'N']||0) + n; acc[k+'D'] = (acc[k+'D']||0) + d; }
-    });
-  }
-  function pctFrom(acc, k){ return acc[k+'D'] ? acc[k+'N'] / acc[k+'D'] * 100 : null; }
   function fmtPctVal(v){ return v === null || v === undefined || !isFinite(v) ? '—' : v.toFixed(Math.abs(v) < 1 ? 2 : 1) + '%'; }
   function fmtCount(v){ return v ? fmtNum(v) : '—'; }
+  function fmtMetric(key, v){
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    return METRICS[key].fmt === 'pct' ? fmtPctVal(v) : fmtNum(v);
+  }
+
+  function newAgg(){
+    var a = {};
+    BASE_SUMS.forEach(function(k){ a[k] = 0; });
+    PAIRED_KEYS.forEach(function(k){ a['n_'+k] = 0; a['d_'+k] = 0; });
+    return a;
+  }
+  function addRow(a, row){
+    var v = {};
+    BASE_SUMS.forEach(function(k){ v[k] = field(row,k) || 0; a[k] += v[k]; });
+    v.send = v.impressions + v.sms;
+    PAIRED_KEYS.forEach(function(k){
+      var m = METRICS[k];
+      if (v[m.num] > 0 && v[m.den] > 0){ a['n_'+k] += v[m.num]; a['d_'+k] += v[m.den]; }
+    });
+  }
+  // Turns the sums into every metric. null = cannot be calculated (no data), shown as a dash.
+  function finalize(a){
+    var t = {};
+    BASE_SUMS.forEach(function(k){ t[k] = a[k]; });
+    t.send = a.impressions + a.sms;
+    BASE_SUMS.concat('send').forEach(function(k){ if (!t[k]) t[k] = null; }); // an empty column arrives as 0
+    Object.keys(METRICS).forEach(function(k){
+      var m = METRICS[k];
+      if (!m.den) return;
+      var n = m.paired ? a['n_'+k] : t[m.num], d = m.paired ? a['d_'+k] : t[m.den];
+      var scale = m.scale || (m.fmt === 'pct' ? 100 : 1);
+      // a cost-per with no cost behind it is "no data", not "free"
+      t[k] = (d > 0 && n !== null && !(m.num === 'cost' && !n)) ? n / d * scale : null;
+    });
+    var money = moneyOf(t.orders, t.cost);
+    for (var mk in money) t[mk] = money[mk];
+    return t;
+  }
 
   var els = {};
   ['status-dot','status-text','settings-panel','endpoint-input','endpoint-label','empty-state','empty-title','empty-desc','error-state','error-detail',
    'content','tiles','line-select','date-filter-select','custom-range','from-y','from-m','from-d','to-y','to-m','to-d','channel-type-select','brand-select','range-label',
    'trend-metric-select','trend-granularity-select','breakdown-dim-select','footer-time',
    'forecast-toggle','forecast-toggle-label','forecast-hint',
-   'lp-summary','cp-summary'].forEach(function(id){
+   'lp-summary','cp-summary','lp-metric','lp-gran','cp-metric','cp-gran'].forEach(function(id){
     els[id.replace(/-([a-z])/g,function(_,c){return c.toUpperCase();})] = document.getElementById(id);
   });
 
@@ -782,7 +830,9 @@
       var d = field(row,'date');
       return d >= refFrom && d <= anchorISO && channelMatch(row) && (!brandFilter || field(row,'brand') === brandFilter) && smMatch(row);
     });
-    var pace = computeTotals(refRows)[metricKey] / refPlanned;
+    var recent = computeTotals(refRows)[metricKey];
+    if (recent === null) return { ok:false, reason:'No data in the past two weeks' };
+    var pace = recent / refPlanned;
     var planned = targetForDateRange(metricKey, nb.from, nb.to);
     if (!planned) return { ok:false, reason:'No plan for ' + nb.label };
     return { ok:true, bucket: nb, pace: pace, planned: planned, forecast: planned * pace };
@@ -1022,114 +1072,82 @@
     });
     els.brandSelect.value = currentBrand;
 
-    if (!els.trendMetricSelect.options.length){
-      ['leads','mql','orders','cost','gmv','revenue','roi','roas','send','clicks','ctr','sessions','stc','sms','impressions','cpl','cpo','cpmql'].forEach(function(m){
-        var o = document.createElement('option'); o.value = m; o.textContent = METRIC_LABELS[m];
-        els.trendMetricSelect.appendChild(o);
+    if (!els.trendMetricSelect.options.length){ // filled once
+      TILE_GROUPS.forEach(function(group){
+        var og = document.createElement('optgroup'); og.label = group.title;
+        group.keys.forEach(function(m){
+          var o = document.createElement('option'); o.value = m; o.textContent = METRICS[m].label; og.appendChild(o);
+        });
+        els.trendMetricSelect.appendChild(og);
       });
       els.trendMetricSelect.value = trendMetric;
     }
   }
 
   function fmtNum(n){ return Math.round(n).toLocaleString('en-US'); }
-  function fmtRatio(n){ return isFinite(n) && n > 0 ? fmtNum(n) : '—'; }
-
   function computeTotals(rows){
-    var t = { cost:0, impressions:0, clicks:0, sessions:0, sms:0 };
-    TYPED_METRICS.forEach(function(m){ t[m] = 0; });
-    rows.forEach(function(row){
-      t.impressions += field(row,'impressions')||0;
-      t.clicks += field(row,'clicks')||0;
-      t.sessions += field(row,'sessions')||0;
-      t.sms += field(row,'sms')||0;
-      TYPED_METRICS.forEach(function(m){ t[m] += metricValue(row,m); });
-      addPairs(t, row);
-    });
-    t.send = t.impressions + t.sms;
-    t.ctr = pctFrom(t, 'ctr'); t.stc = pctFrom(t, 'stc');
-    t.cpl = t.leads ? t.cost/t.leads : 0;
-    t.cpo = t.orders ? t.cost/t.orders : 0;
-    t.cpmql = t.mql ? t.cost/t.mql : 0;
-    var money = moneyOf(t.orders, t.cost);
-    for (var mk in money) t[mk] = money[mk];
-    return t;
+    var a = newAgg();
+    rows.forEach(function(row){ addRow(a, row); });
+    return finalize(a);
   }
 
   var TARGETABLE_METRICS = { cost:1, impressions:1, clicks:1, sessions:1, leads:1, mql:1, orders:1, sms:1, cpl:1, cpo:1, cpmql:1, gmv:1, revenue:1, roi:1, roas:1 };
 
-  function renderTiles(rows){
-    var t = computeTotals(rows);
-    var order = ['cost','gmv','revenue','roi','roas','send','sms','impressions','clicks','ctr','sessions','stc','leads','mql','orders','cpl','cpo','cpmql'];
-    els.tiles.innerHTML = '';
-    order.forEach(function(k){
-      var actual = t[k];
-      if (MONEY_[k]){ moneyTile(k, actual, t); return; }
-      var alwaysShow = ['send','clicks','ctr','sessions','stc','orders','cpo'].indexOf(k) !== -1; // the numbers the team always looks for
-      var isPct = !!PCT_[k];
-      var info = TARGETABLE_METRICS[k] ? periodTargetInfo(k) : null;
-      var hasTarget = !!(info && info.target > 0);
-      if (!actual && !alwaysShow && !hasTarget) return; // hide tiles with neither data nor a target for the current filter
-      var isDerived = (k==='cpl'||k==='cpo'||k==='cpmql'||isPct);
-      var tile = document.createElement('div');
-      tile.className = 'tile' + (isDerived ? ' derived' : '');
-      var html = '<div class="label">'+METRIC_LABELS[k]+'</div>'+
-        '<div class="value tabular"></div>';
-
-      if (!actual && ['send','clicks','ctr','sessions','stc'].indexOf(k) !== -1){
-        html += '<div class="target-line">' + (isPct ? 'No row has both numbers in this range' : 'Not entered in this range') + '</div>';
-        if (hasTarget) html += '<div class="target-line">Target ' + fmtNum(info.target) + '</div>';
-      } else if (isPct){
-        html += '<div class="target-line">' + (k === 'ctr' ? 'Clicks ÷ Total Send' : 'Sessions ÷ Clicks') + '</div>';
-      } else if (!actual && alwaysShow && (k === 'cpo' || !hasTarget)){
-        // nothing recorded: say so instead of showing a 0% "attainment" (a zero CPO would read as perfect)
-        html += '<div class="target-line">' + (k === 'cpo' ? (t.cost ? 'No orders in this range' : 'No cost recorded in this range') : 'No orders in this range') + '</div>';
-      } else if (info && info.target > 0){
-        var attain = actual / info.target;
-        var variance = attain - 1;
-        html += '<div class="target-line">'+(k==='cost'?'Budget':'Target')+' '+fmtNum(info.target)+'</div>';
-        html += '<div class="stat-chips">' + statChip('Attain', attain, LOWER_BETTER[k]);
-        html += '<span class="stat-chip neutral">Var '+(variance>=0?'+':'')+Math.round(variance*100)+'%</span></div>';
-      } else {
-        html += '<div class="target-line">No target set</div>';
-      }
-      tile.innerHTML = html;
-      els.tiles.appendChild(tile);
-      if (!actual && ['send','clicks','ctr','sessions','stc'].indexOf(k) !== -1) tile.querySelector('.value').textContent = '—';
-      else animateValue(tile.querySelector('.value'), actual, isPct ? fmtPctVal : (isDerived ? fmtRatio : fmtNum));
-    });
-    animateTileEntrance(els.tiles);
-
-    function moneyTile(k, actual, t){
-      var info = periodTargetInfo(k), target = info ? info.target : 0, missing = actual === null;
-      var tile = document.createElement('div');
-      tile.className = 'tile' + (MONEY_PCT_[k] ? ' derived' : '');
-      var fmt = MONEY_PCT_[k] ? fmtPctVal : fmtNum;
-      var sub = { gmv:'Orders × AOV', revenue:'GMV × revenue share', roi:'(Revenue − Cost) ÷ Cost', roas:'Revenue ÷ Cost' }[k];
-      var html = '<div class="label">'+METRIC_LABELS[k]+'</div><div class="value tabular"></div>';
-      html += '<div class="target-line">' + escapeHtml(missing ? moneyMissing(k, t) : sub) + '</div>';
-      if (target){
-        html += '<div class="target-line">Target ' + fmt(target) + '</div>';
-        if (!missing){
-          if (MONEY_PCT_[k]){
-            var diff = actual - target;
-            html += '<div class="stat-chips"><span class="stat-chip '+(diff >= 0 ? 'good' : 'bad')+'">'+(diff>=0?'+':'')+diff.toFixed(1)+' pt</span></div>';
-          } else {
-            var attain = actual / target;
-            html += '<div class="stat-chips">' + statChip('Attain', attain) + '<span class="stat-chip neutral">Var '+(attain>=1?'+':'')+Math.round((attain-1)*100)+'%</span></div>';
-          }
-        }
-      }
-      tile.innerHTML = html;
-      els.tiles.appendChild(tile);
-      if (missing) tile.querySelector('.value').textContent = '—';
-      else animateValue(tile.querySelector('.value'), actual, fmt);
-    }
+  function missingReason(key, t){
+    var m = METRICS[key];
+    var names = { send:'Impressions / SMS Sent', clicks:'Clicks', sessions:'Sessions', cost:'Cost', orders:'Orders', leads:'Leads', mql:'MQL' };
+    if (MONEY_[key]) return moneyMissing(key, t);
+    if (!m.den) return 'Column not filled in this range';
+    var gaps = [m.num, m.den].filter(function(k){ return !t[k]; }).map(function(k){ return names[k]; });
+    return gaps.length ? 'No ' + gaps.join(' or ') + ' data' : 'No row has both numbers';
+  }
+  function tileLabel(k){
+    if (k === 'gmv') return 'GMV (IRR) · orders × AOV';
+    if (k === 'revenue') return 'Revenue (IRR) · GMV × ' + (share_() ? Math.round(share_()*1000)/10 + '%' : 'revenue share');
+    return METRICS[k].label;
   }
 
-  // Buckets a date into a daily/weekly/monthly/yearly key+label. Weekly reuses the same Jalali
-  // week convention used everywhere else in this system (weeks 1-4 = days 1-7/8-14/15-21/22-28,
-  // week 5 = the tail of the month) — weeks never span a month boundary, which keeps target
-  // proration simple (each bucket belongs to exactly one month's target).
+  function renderTiles(rows){
+    var t = computeTotals(rows);
+    els.tiles.innerHTML = '';
+    TILE_GROUPS.forEach(function(group){
+      var head = document.createElement('div');
+      head.className = 'tile-group-title'; head.textContent = group.title;
+      els.tiles.appendChild(head);
+      group.keys.forEach(function(k){
+        var m = METRICS[k], actual = t[k], missing = actual === null;
+        var info = TARGETABLE_METRICS[k] ? periodTargetInfo(k) : null;
+        var target = info && info.target ? info.target : null;
+        if (m.optional && missing && !target) return;
+        var tile = document.createElement('div');
+        tile.className = 'tile' + (m.den || m.fmt === 'pct' ? ' derived' : '') + (missing ? ' missing' : '');
+        var word = k === 'cost' ? 'Budget ' : 'Target ';
+        var html = '<div class="label">'+escapeHtml(tileLabel(k))+'</div><div class="value tabular"></div>';
+        if (missing){
+          html += '<div class="target-line">' + escapeHtml(missingReason(k, t)) + '</div>';
+          if (target) html += '<div class="target-line">' + word + fmtMetric(k, target) + '</div>';
+        } else if (target !== null){
+          html += '<div class="target-line">' + word + fmtMetric(k, target) + '</div><div class="stat-chips">';
+          if (m.fmt === 'pct'){
+            var diff = actual - target;
+            html += '<span class="stat-chip '+(diff >= 0 ? 'good' : 'bad')+'">'+(diff>=0?'+':'')+diff.toFixed(1)+' pt</span></div>';
+          } else {
+            var attain = actual / target, variance = attain - 1;
+            html += statChip('Attain', attain, m.lower) + '<span class="stat-chip neutral">Var '+(variance>=0?'+':'')+Math.round(variance*100)+'%</span></div>';
+          }
+        } else {
+          html += '<div class="target-line">No target set</div>';
+        }
+        tile.innerHTML = html;
+        els.tiles.appendChild(tile);
+        var valueEl = tile.querySelector('.value');
+        if (missing) valueEl.textContent = '—';
+        else animateValue(valueEl, actual, function(v){ return fmtMetric(k, v); });
+      });
+    });
+    animateTileEntrance(els.tiles);
+  }
+
   function bucketDate(iso, granularity){
     var d = dateFromISO(iso);
     var j = toJalaali(d.getUTCFullYear(), d.getUTCMonth()+1, d.getUTCDate());
@@ -1174,37 +1192,23 @@
     var cur = range.from;
     while (cur <= range.to){
       var b0 = bucketDate(cur, trendGranularity);
-      if (!buckets[b0.key]){ buckets[b0.key] = { label:b0.label, jy:b0.jy, jm:b0.jm, jd:b0.jd, week:b0.week, type:b0.type, value:0, cost:0, count:0 }; order.push(b0.key); }
+      if (!buckets[b0.key]){ buckets[b0.key] = { label:b0.label, jy:b0.jy, jm:b0.jm, jd:b0.jd, week:b0.week, type:b0.type, agg:newAgg() }; order.push(b0.key); }
       cur = isoAddDays(cur,1);
     }
     rows.forEach(function(row){
       var d = field(row,'date');
       var b = bucketDate(d, trendGranularity);
       var bucket = buckets[b.key];
-      if (!bucket) return; // outside the selected range
-      if (MONEY_[trendMetric]){
-        bucket.cost += metricValue(row,'cost');
-        bucket.count += metricValue(row,'orders');
-      } else if (PCT_[trendMetric]){
-        addPairs(bucket, row);
-      } else if (trendMetric === 'send'){
-        bucket.value += sendOf(row);
-      } else if (isRatioMetric){
-        bucket.cost += metricValue(row,'cost');
-        var denom = trendMetric==='cpl' ? 'leads' : (trendMetric==='cpo' ? 'orders' : 'mql');
-        bucket.count += metricValue(row,denom);
-      } else if (['impressions','clicks','sessions','sms'].indexOf(trendMetric) !== -1){
-        bucket.value += field(row,trendMetric)||0;
-      } else {
-        bucket.value += metricValue(row,trendMetric);
-      }
+      if (bucket) addRow(bucket.agg, row); // outside the selected range otherwise
     });
     var labels = [], values = [], targetValues = [];
     var isTargetable = !!TARGETABLE_METRICS[trendMetric];
     order.forEach(function(key){
       var b = buckets[key];
       labels.push(b.label);
-      values.push(MONEY_[trendMetric] ? moneyOf(b.count, b.cost)[trendMetric] : PCT_[trendMetric] ? pctFrom(b, trendMetric) : (isRatioMetric ? (b.count ? Math.round(b.cost/b.count) : 0) : b.value));
+      var v = finalize(b.agg)[trendMetric];
+      if (v === null && !METRICS[trendMetric].den && !MONEY_[trendMetric]) v = 0; // a day with nothing entered is 0 for a volume
+      values.push(v === null ? null : Math.round(v*100)/100);
       if (isTargetable) targetValues.push(bucketTargetFor(b, trendMetric, isRatioMetric));
     });
     // Forecast (checkbox, top right of the chart): ONE extra bucket after the real ones — the next week. Actual/Target stay null there (Chart.js breaks the line on
@@ -1237,7 +1241,7 @@
     var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
     var faint = getComputedStyle(document.body).getPropertyValue('--text-faint').trim();
     var warn = getComputedStyle(document.body).getPropertyValue('--warn').trim();
-    var fmtLabel = (PCT_[trendMetric] || MONEY_PCT_[trendMetric]) ? fmtPctVal : (isRatioMetric ? fmtRatio : fmtNum);
+    var fmtLabel = function(v){ return fmtMetric(trendMetric, v); };
     // A 1-2 point range (e.g. "Last day with data") renders as a near-invisible dot at the default
     // radius — size points up so a sparse range is still clearly visible, not just technically present.
     // Markers fade out only past a genuinely dense range (60+ points, e.g. daily-granularity QTD).
@@ -1284,214 +1288,226 @@
     return v || '(not set)';
   }
 
-  // Generic group aggregator: keyFn returns null to exclude a row from grouping entirely.
-  function computeGroupStats(rows, keyFn, opts){
-    opts = opts || {};
+  // ---------- Tables ----------
+  var TABLES = {
+    breakdown: { id:'breakdown-table', nameLabel:'Group',
+      cols:['send','clicks','ctr','sessions','stc','leads','lts','mql','qs','orders','crMqlOrder','cost','cpm','cpc','cps','cpl','cpmql','cpo','gmv','revenue','roi','roas'] },
+    landing:  { id:'lp-table', nameLabel:'Landing Page', cols:['clicks','sessions','stc','lts','leads','mql','qs','orders','cost','cpl','cpo','gmv','revenue','roi','roas'] },
+    copies:   { id:'cp-table', nameLabel:'Campaign · Copy', cols:['send','clicks','ctr','leads','mql','crMqlOrder','orders','cost','cpl','cpo','gmv','revenue','roi','roas'] },
+    journeys: { id:'jr-table', nameLabel:'Journey (campaign)', cols:['send','clicks','ctr','sessions','stc','orders','cost','cpo','gmv','revenue','roi','roas'] }
+  };
+  var tableSort = { breakdown:{ key:'orders', dir:'desc' }, landing:{ key:'orders', dir:'desc' }, copies:{ key:'orders', dir:'desc' }, journeys:{ key:'orders', dir:'desc' } };
+  var tableRows = { breakdown:[], landing:[], copies:[], journeys:[] };   // what is on screen, for the Excel export
+
+  function computeGroupStats(rows, keyFn){
     var groups = {};
     rows.forEach(function(row){
       var key = keyFn(row);
       if (key === null) return;
-      if (!groups[key]) groups[key] = { sessions:0, leads:0, mql:0, orders:0, cost:0, send:0, clicks:0 };
-      var g = groups[key];
-      g.sessions += field(row,'sessions')||0;
-      g.clicks += field(row,'clicks')||0;
-      g.send += sendOf(row);
-      addPairs(g, row);
-      g.leads += metricValue(row,'leads');
-      g.mql += metricValue(row,'mql');
-      g.orders += metricValue(row,'orders');
-      g.cost += metricValue(row,'cost');
+      if (!groups[key]) groups[key] = newAgg();
+      addRow(groups[key], row);
     });
-    var list = Object.keys(groups).map(function(k){
-      var g = groups[k];
-      g.name = k;
-      g.ctr = pctFrom(g, 'ctr'); g.stc = pctFrom(g, 'stc');
-      g.cpl = g.leads ? g.cost/g.leads : 0;
-      g.cpo = g.orders ? g.cost/g.orders : 0;
-      var money = moneyOf(g.orders, g.cost);
-      for (var mk in money) g[mk] = money[mk];
-      g.sessLead = g.sessions ? g.leads/g.sessions : 0;
-      g.mqlOrder = g.mql ? g.orders/g.mql : 0;
-      return g;
-    });
-    list.sort(function(a,b){
-      if (!a.leads && !b.leads) return b.cost - a.cost;
-      if (!a.leads) return 1;
-      if (!b.leads) return -1;
-      return a.cpl - b.cpl;
-    });
-    return list;
+    return Object.keys(groups).map(function(k){ var g = finalize(groups[k]); g.name = String(k); return g; });
   }
-
-  function drawBarChart(canvasId, labels, values, chartKey){
-    var ctx = document.getElementById(canvasId);
-    var textColor = getComputedStyle(document.body).getPropertyValue('--text-dim').trim();
-    var gridColor = getComputedStyle(document.body).getPropertyValue('--border').trim();
-    var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
-    if (charts[chartKey]) charts[chartKey].destroy();
-    charts[chartKey] = new Chart(ctx, {
-      type: 'bar',
-      data: { labels: labels, datasets: [{ data: values, backgroundColor: accent }] },
-      options: { indexAxis: 'y', responsive:true, maintainAspectRatio:false,
-        plugins:{ legend:{display:false} },
-        scales:{ x:{ ticks:{ color:textColor }, grid:{ color:gridColor }, beginAtZero:true },
-                 y:{ ticks:{ color:textColor, autoSkip:false }, grid:{ display:false } } } }
-    });
-  }
-
-  // Sorts a copy of the group list by breakdownSort.key/dir — 'name' compares case-insensitively,
-  // everything else numerically. Reused as-is regardless of which column was clicked.
-  function sortBreakdownList(list){
-    var key = breakdownSort.key, dir = breakdownSort.dir, mul = dir === 'asc' ? 1 : -1;
-    var sorted = list.slice();
-    sorted.sort(function(a,b){
-      if (key === 'name'){
-        var an = (a.name||'').toLowerCase(), bn = (b.name||'').toLowerCase();
+  // Missing values always sort to the bottom.
+  function sortList(list, sort){
+    var mul = sort.dir === 'asc' ? 1 : -1;
+    return list.slice().sort(function(a,b){
+      if (sort.key === 'name'){
+        var an = a.name.toLowerCase(), bn = b.name.toLowerCase();
         return mul * (an<bn?-1:(an>bn?1:0));
       }
-      return mul * ((a[key] === null ? -1 : a[key]) - (b[key] === null ? -1 : b[key]));
+      var x = a[sort.key], y = b[sort.key], tie = (b.orders||0) - (a.orders||0) || (b.send||0) - (a.send||0);
+      if (x === null && y === null) return tie;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return x === y ? tie : mul * (x - y);
     });
-    return sorted;
   }
 
-  function updateBreakdownHeaderIndicators(){
-    document.querySelectorAll('#breakdown-table th.sortable').forEach(function(th){
-      var active = th.dataset.sort === breakdownSort.key;
-      th.classList.toggle('sort-active', active);
-      var arrow = th.querySelector('.sort-arrow');
-      if (arrow) arrow.remove();
-      if (active){
-        var span = document.createElement('span');
-        span.className = 'sort-arrow';
-        span.textContent = breakdownSort.dir === 'asc' ? '▲' : '▼';
-        th.appendChild(span);
+  function renderTable(kind, list, onRowClick, isSelected){
+    var spec = TABLES[kind], sort = tableSort[kind], table = document.getElementById(spec.id);
+    var sorted = sortList(list, sort);
+    tableRows[kind] = sorted;
+    var arrow = function(k){ return sort.key === k ? '<span class="sort-arrow">' + (sort.dir === 'asc' ? '▲' : '▼') + '</span>' : ''; };
+    var th = function(k, label, num){ return '<th class="'+(num?'num ':'')+'sortable'+(sort.key===k?' sort-active':'')+'" data-sort="'+k+'">'+label+arrow(k)+'</th>'; };
+    table.querySelector('thead').innerHTML = '<tr><th>#</th>' + th('name', spec.nameLabel, false) + spec.cols.map(function(k){ return th(k, METRICS[k].label, true); }).join('') + '</tr>';
+    var tbody = table.querySelector('tbody');
+    tbody.innerHTML = '';
+    sorted.forEach(function(g, i){
+      var tr = document.createElement('tr');
+      if (!g.leads && !g.orders && !g.send) tr.className = 'zero';
+      if (onRowClick){ tr.className += ' clickable' + (isSelected(g) ? ' selected' : ''); tr.tabIndex = 0; }
+      tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td class="name" title="'+escapeHtml(g.name)+'">'+escapeHtml(g.name)+'</td>' +
+        spec.cols.map(function(k){ return '<td class="num">'+fmtMetric(k, g[k])+'</td>'; }).join('');
+      if (onRowClick){
+        tr.addEventListener('click', function(){ onRowClick(g); });
+        tr.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ onRowClick(g); } });
       }
+      tbody.appendChild(tr);
     });
-  }
-
-  function moneyCells(g){
-    return '<td class="num">'+(g.gmv === null ? '—' : fmtNum(g.gmv))+'</td><td class="num">'+(g.revenue === null ? '—' : fmtNum(g.revenue))+'</td>'+
-      '<td class="num">'+fmtPctVal(g.roi)+'</td><td class="num">'+fmtPctVal(g.roas)+'</td>';
+    table.querySelectorAll('th.sortable').forEach(function(hd){
+      hd.addEventListener('click', function(){
+        var k = hd.dataset.sort;
+        if (sort.key === k) sort.dir = sort.dir === 'asc' ? 'desc' : 'asc';
+        else tableSort[kind] = { key:k, dir: (k === 'name' || (METRICS[k] && METRICS[k].lower && k !== 'cost')) ? 'asc' : 'desc' };
+        renderActiveTab();
+      });
+    });
   }
 
   function renderBreakdown(rows){
-    var list = sortBreakdownList(computeGroupStats(rows, function(row){ return groupKey(row, breakdownDim); }));
-    var tbody = document.querySelector('#breakdown-table tbody');
-    tbody.innerHTML = '';
-    list.forEach(function(g, i){
-      var tr = document.createElement('tr');
-      if (!g.leads && !g.orders && !g.send) tr.className = 'zero';
-      tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>'+
-        '<td class="num">'+fmtCount(g.send)+'</td><td class="num">'+fmtCount(g.clicks)+'</td><td class="num">'+fmtPctVal(g.ctr)+'</td>'+
-        '<td class="num">'+fmtCount(g.sessions)+'</td><td class="num">'+fmtPctVal(g.stc)+'</td>'+
-        '<td class="num">'+fmtNum(g.leads)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
-        '<td class="num">'+fmtNum(g.orders)+'</td><td class="num">'+fmtNum(g.cost)+'</td>'+
-        '<td class="num">'+fmtRatio(g.cpl)+'</td><td class="num">'+fmtRatio(g.cpo)+'</td>'+
-        moneyCells(g);
-      tbody.appendChild(tr);
-    });
-    updateBreakdownHeaderIndicators();
+    renderTable('breakdown', computeGroupStats(rows, function(row){ return groupKey(row, breakdownDim); }));
   }
 
-  function fmtPct(n){ return isFinite(n) ? Math.round(n*1000)/10 + '%' : '—'; }
+  // ---------- Excel export ----------
+  var XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  function withXlsx(done, fail){
+    if (window.XLSX) return done();
+    var s = document.createElement('script');
+    s.src = XLSX_URL; s.onload = done; s.onerror = fail;
+    document.head.appendChild(s);
+  }
+  function exportTable(kind, button){
+    var spec = TABLES[kind];
+    var nameLabel = kind === 'breakdown' ? DIM_LABEL[breakdownDim] : spec.nameLabel;
+    var head = [nameLabel].concat(spec.cols.map(function(k){ return METRICS[k].label; }));
+    var data = tableRows[kind].map(function(g){
+      return [g.name].concat(spec.cols.map(function(k){ return g[k] === null || !isFinite(g[k]) ? '' : Math.round(g[k]*100)/100; }));
+    });
+    var range = dateRangeFor(dateFilter);
+    var period = range ? jalaaliLabel(range.from) + ' - ' + jalaaliLabel(range.to) : '';
+    var file = 'medical-' + lineFilter + '-' + kind + (range ? '-' + range.from + '_' + range.to : '') + '.xlsx';
+    var old = button.textContent; button.textContent = 'Preparing…'; button.disabled = true;
+    var reset = function(text){ button.textContent = text || old; button.disabled = false; };
+    withXlsx(function(){
+      var ws = XLSX.utils.aoa_to_sheet([head].concat(data));
+      ws['!cols'] = head.map(function(x, i){ return { wch: i === 0 ? 44 : Math.max(12, x.length + 2) }; });
+      var filters = [['Line', LINES[lineFilter].label], ['Period', period], ['Channel filter', els.channelTypeSelect.options[els.channelTypeSelect.selectedIndex].text],
+        ['Brand filter', brandFilter || 'All'], ['Source / Medium filter', smLabel() || 'All']];
+      if (kind === 'journeys') filters.push(['Rows included', 'Channel Type eCRM or Retention']);
+      filters.push(['Note', 'Percent columns are in percent. Empty = no data.']);
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Data');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(filters), 'Filters');
+      XLSX.writeFile(wb, file);
+      reset();
+    }, function(){ reset('Export failed — check connection'); });
+  }
+
+  // ---------- Landing Pages and Copies: table + trend ----------
+  var SERIES = {
+    landing: { metric:'orders', gran:'daily', picked:null, chart:'lp',
+      keyFn:function(row){ return field(row,'landingPage') || null; } },
+    copies:  { metric:'orders', gran:'daily', picked:null, chart:'cp',
+      keyFn:function(row){ var c = field(row,'copy'); return c ? (field(row,'campaign') || '(not set)') + ' · ' + c : null; } }
+  };
+  var SERIES_COLORS = ['#4f8cff','#2fbf8f','#f0a63a','#d9647f','#9b7bf0'];
+
+  function shortName(s){ var t = s.replace(/^https?:\/\//,''); return t.length > 34 ? t.slice(0,33) + '…' : t; }
+
+  // Up to five lines: the five biggest for the chosen metric, or only the row the user clicked.
+  function renderSeries(kind, rows, list){
+    var cfg = SERIES[kind], range = dateRangeFor(dateFilter);
+    if (!range) return;
+    var names = list.map(function(g){ return g.name; });
+    if (cfg.picked && names.indexOf(cfg.picked) === -1) cfg.picked = null;
+    var volumeKey = METRICS[cfg.metric].den || cfg.metric;
+    var top = cfg.picked ? [cfg.picked] : list.filter(function(g){ return g[cfg.metric] !== null && g[volumeKey] > 0; })
+      .sort(function(a,b){ return b[volumeKey] - a[volumeKey]; }).slice(0,5).map(function(g){ return g.name; });
+    var order = [], labels = [], cur = range.from, seen = {};
+    while (cur <= range.to){
+      var b = bucketDate(cur, cfg.gran);
+      if (!seen[b.key]){ seen[b.key] = true; order.push(b.key); labels.push(b.label); }
+      cur = isoAddDays(cur,1);
+    }
+    var sets = {};
+    top.forEach(function(n){ sets[n] = {}; });
+    rows.forEach(function(row){
+      var n = cfg.keyFn(row);
+      if (n === null || !sets.hasOwnProperty(n)) return;
+      var key = bucketDate(field(row,'date'), cfg.gran).key;
+      addRow(sets[n][key] || (sets[n][key] = newAgg()), row);
+    });
+    var datasets = top.map(function(n, i){
+      return { label: shortName(n), borderColor: SERIES_COLORS[i], backgroundColor: SERIES_COLORS[i], borderWidth:2, tension:.3,
+        pointRadius: labels.length <= 2 ? 6 : (labels.length > 40 ? 0 : 2), spanGaps:true,
+        data: order.map(function(k){
+          var v = finalize(sets[n][k] || newAgg())[cfg.metric];
+          if (v === null) return METRICS[cfg.metric].den ? null : 0;
+          return Math.round(v*100)/100;
+        }) };
+    });
+    var has = datasets.some(function(d){ return d.data.some(function(v){ return v !== null && v !== 0; }); });
+    var note = document.getElementById(cfg.chart + '-empty');
+    note.hidden = has;
+    note.textContent = 'No ' + METRICS[cfg.metric].label + ' data for these ' + (kind === 'landing' ? 'landing pages' : 'copies') + ' in this range.';
+    if (charts[cfg.chart]) charts[cfg.chart].destroy();
+    var css = getComputedStyle(document.body);
+    var textColor = css.getPropertyValue('--text-dim').trim(), gridColor = css.getPropertyValue('--border').trim();
+    charts[cfg.chart] = new Chart(document.getElementById(cfg.chart + '-chart'), {
+      type:'line', data:{ labels: labels, datasets: has ? datasets : [] },
+      options:{ responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false },
+        plugins:{ legend:{ display:true, position:'bottom', labels:{ color:textColor, boxWidth:10, boxHeight:10, font:{ size:10.5 } } },
+          datalabels:{ display:false },
+          tooltip:{ callbacks:{ label:function(c){ return c.dataset.label + ': ' + fmtMetric(cfg.metric, c.parsed.y); } } } },
+        scales:{ x:{ ticks:{ color:textColor, maxRotation:0, autoSkip:true }, grid:{ display:false } },
+                 y:{ ticks:{ color:textColor }, grid:{ color:gridColor }, beginAtZero:true } } }
+    });
+  }
+
+  function pickSeries(kind, name){
+    SERIES[kind].picked = SERIES[kind].picked === name ? null : name;
+    renderActiveTab();
+  }
+  function cheapest(list){ return list.filter(function(g){ return g.name !== '(not set)' && g.cpo !== null; }).sort(function(a,b){ return a.cpo - b.cpo; }); }
+  function bestWorst(ranked){
+    var best = ranked[0], worst = ranked[ranked.length-1];
+    return '<b>Best CPO:</b> '+escapeHtml(best.name)+' &middot; '+fmtNum(best.cpo)+' ('+fmtNum(best.orders)+' orders)' +
+      (worst !== best ? '&nbsp;&nbsp;&middot;&nbsp;&nbsp;<b>Weakest:</b> '+escapeHtml(worst.name)+' &middot; '+fmtNum(worst.cpo)+' ('+fmtNum(worst.orders)+' orders)' : '');
+  }
 
   function renderLandingPagesTab(rows){
-    var list = computeGroupStats(rows, function(row){ return field(row,'landingPage') || '(not set)'; }, { sessions: true });
-    var tbody = document.querySelector('#lp-table tbody');
-    tbody.innerHTML = '';
-    list.forEach(function(g, i){
-      var tr = document.createElement('tr');
-      if (!g.leads) tr.className = 'zero';
-      tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>'+
-        '<td class="num">'+fmtCount(g.clicks)+'</td><td class="num">'+fmtPctVal(g.stc)+'</td>'+
-        '<td class="num">'+fmtNum(g.sessions)+'</td><td class="num">'+fmtNum(g.leads)+'</td>'+
-        '<td class="num">'+fmtPct(g.sessLead)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
-        '<td class="num">'+fmtNum(g.orders)+'</td><td class="num">'+fmtNum(g.cost)+'</td>'+
-        '<td class="num">'+fmtRatio(g.cpl)+'</td><td class="num">'+fmtRatio(g.cpo)+'</td>';
-      tbody.appendChild(tr);
-    });
-    var withData = list.filter(function(g){return g.leads>0;});
-    var best = withData[0], worst = withData[withData.length-1];
-    els.lpSummary.innerHTML = best
-      ? '<b>Best:</b> '+escapeHtml(best.name)+' &middot; CPL '+fmtNum(best.cpl)+', Sess&rarr;Lead '+fmtPct(best.sessLead)+
-        (worst && worst!==best ? '&nbsp;&nbsp;&middot;&nbsp;&nbsp;<b>Weakest:</b> '+escapeHtml(worst.name)+' &middot; CPL '+fmtNum(worst.cpl) : '')
-      : 'Not enough data in this range.';
-    var top = withData.slice(0,12);
-    drawBarChart('lp-chart', top.map(function(g){return g.name;}), top.map(function(g){return g.cpl;}), 'lp');
+    var list = computeGroupStats(rows, function(row){ return field(row,'landingPage') || '(not set)'; });
+    renderTable('landing', list, function(g){ if (g.name !== '(not set)') pickSeries('landing', g.name); }, function(g){ return SERIES.landing.picked === g.name; });
+    var ranked = cheapest(list);
+    els.lpSummary.innerHTML = ranked.length ? bestWorst(ranked) : 'No landing page has both cost and orders in this range.';
+    renderSeries('landing', rows, list.filter(function(g){ return g.name !== '(not set)'; }));
   }
 
   function renderCopiesTab(rows){
-    var list = computeGroupStats(rows, function(row){
-      var copy = field(row,'copy');
-      if (!copy) return null; // sheet's own Copy breakdown only looks at rows where Copy is filled
-      var camp = field(row,'campaign') || '(not set)';
-      return camp + ' · ' + copy;
-    });
-    var tbody = document.querySelector('#cp-table tbody');
-    tbody.innerHTML = '';
-    list.forEach(function(g, i){
-      var tr = document.createElement('tr');
-      if (!g.leads) tr.className = 'zero';
-      tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>'+
-        '<td class="num">'+fmtCount(g.send)+'</td><td class="num">'+fmtCount(g.clicks)+'</td><td class="num">'+fmtPctVal(g.ctr)+'</td>'+
-        '<td class="num">'+fmtNum(g.leads)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
-        '<td class="num">'+fmtPct(g.mqlOrder)+'</td><td class="num">'+fmtNum(g.orders)+'</td>'+
-        '<td class="num">'+fmtNum(g.cost)+'</td><td class="num">'+fmtRatio(g.cpl)+'</td>';
-      tbody.appendChild(tr);
-    });
-    var withData = list.filter(function(g){return g.leads>0;});
-    var best = withData[0], worst = withData[withData.length-1];
-    els.cpSummary.innerHTML = best
-      ? '<b>Best:</b> '+escapeHtml(best.name)+' &middot; CPL '+fmtNum(best.cpl)+', MQL&rarr;Order '+fmtPct(best.mqlOrder)+
-        (worst && worst!==best ? '&nbsp;&nbsp;&middot;&nbsp;&nbsp;<b>Weakest:</b> '+escapeHtml(worst.name)+' &middot; CPL '+fmtNum(worst.cpl) : '')
-      : 'No copy-tagged rows in this range.';
-    var top = withData.slice(0,12);
-    drawBarChart('cp-chart', top.map(function(g){return g.name;}), top.map(function(g){return g.cpl;}), 'cp');
+    var list = computeGroupStats(rows, SERIES.copies.keyFn);
+    renderTable('copies', list, function(g){ pickSeries('copies', g.name); }, function(g){ return SERIES.copies.picked === g.name; });
+    var ranked = cheapest(list);
+    var byCtr = list.filter(function(g){ return g.ctr !== null; }).sort(function(a,b){ return b.ctr - a.ctr; });
+    els.cpSummary.innerHTML = !list.length
+      ? 'No row in this range has a value in the Copy column, so there is nothing to compare. Fill Copy on the Data tab.'
+      : (ranked.length ? bestWorst(ranked)
+        : (byCtr.length ? '<b>Best CTR:</b> '+escapeHtml(byCtr[0].name)+' &middot; '+fmtPctVal(byCtr[0].ctr) : 'No copy has cost and orders, or sends and clicks, in this range.'));
+    renderSeries('copies', rows, list);
   }
 
   // ---------- Journeys: eCRM / Retention rows, one journey per campaign name (any case) ----------
   var jrMetric = 'orders', jrGran = 'daily', jrPicked = null, jrList = [];
-  var JR_COLS_ = [['send','Send'],['clicks','Clicks'],['ctr','CTR %'],['sessions','Sessions'],['stc','STC %'],['orders','Orders'],['cost','Cost'],['cpo','CPO'],['gmv','GMV'],['revenue','Revenue'],['roi','ROI %'],['roas','ROAS %']];
   function isJourneyRow(row){ var k = chanKey(field(row,'channelType')); return k === 'ecrm' || k === 'retention'; }
   function journeyKey(row){ return String(field(row,'campaign') || '').trim().toLowerCase() || '(no journey named)'; }
   function journeyStats(rows){
-    var groups = {};
-    rows.forEach(function(row){
-      var key = journeyKey(row);
-      var g = groups[key] || (groups[key] = { key:key, name:String(field(row,'campaign') || '').trim() || '(no journey named)', send:0, clicks:0, sessions:0, orders:0, cost:0 });
-      g.send += sendOf(row); g.clicks += field(row,'clicks')||0; g.sessions += field(row,'sessions')||0;
-      g.orders += metricValue(row,'orders'); g.cost += metricValue(row,'cost');
-      addPairs(g, row);
-    });
-    return Object.keys(groups).map(function(k){
-      var g = groups[k];
-      g.ctr = pctFrom(g, 'ctr'); g.stc = pctFrom(g, 'stc'); g.cpo = g.orders && g.cost ? g.cost/g.orders : 0;
-      var money = moneyOf(g.orders, g.cost);
-      for (var mk in money) g[mk] = money[mk];
-      return g;
-    }).sort(function(a,b){ return (b.orders - a.orders) || (b.send - a.send); });
+    var names = {};
+    rows.forEach(function(row){ var k = journeyKey(row); if (!names[k]) names[k] = String(field(row,'campaign') || '').trim() || '(no journey named)'; });
+    return computeGroupStats(rows, journeyKey).map(function(g){ g.key = g.name; g.name = names[g.key]; return g; })
+      .sort(function(a,b){ return (b.orders||0) - (a.orders||0) || (b.send||0) - (a.send||0); });
   }
-  function jrCell(k, g){ return (PCT_[k] || MONEY_PCT_[k]) ? fmtPctVal(g[k]) : fmtCount(g[k]); }
   function renderJourneysTab(rows){
     var jr = rows.filter(isJourneyRow);
     jrList = journeyStats(jr);
     if (jrPicked && !jrList.some(function(g){ return g.key === jrPicked; })) jrPicked = null;
     var sends = jr.reduce(function(t,r){ return t + sendOf(r); }, 0), clicks = jr.reduce(function(t,r){ return t + (field(r,'clicks')||0); }, 0);
-    var orders = jr.reduce(function(t,r){ return t + metricValue(r,'orders'); }, 0);
+    var orders = jr.reduce(function(t,r){ return t + (field(r,'orders')||0); }, 0);
     document.getElementById('jr-summary').innerHTML = jr.length
       ? '<b>'+jrList.length+'</b> journeys &middot; Send '+fmtCount(sends)+' &middot; Clicks '+fmtCount(clicks)+' &middot; Orders '+fmtCount(orders)+
         (clicks ? '' : '<br>No click figures are entered for these rows in this range, so CTR and STC are empty.')
       : 'No eCRM or Retention rows for these filters.';
-    var tbody = document.querySelector('#jr-table tbody');
-    tbody.innerHTML = '';
-    jrList.forEach(function(g, i){
-      var tr = document.createElement('tr');
-      if (g.key === jrPicked) tr.className = 'picked';
-      tr.innerHTML = '<td class="rank">'+(i+1)+'</td><td>'+escapeHtml(g.name)+'</td>' +
-        JR_COLS_.map(function(c){ return '<td class="num">'+jrCell(c[0], g)+'</td>'; }).join('');
-      tr.addEventListener('click', function(){ jrPicked = jrPicked === g.key ? null : g.key; renderJourneysTab(filteredRows()); });
-      tbody.appendChild(tr);
-    });
+    renderTable('journeys', jrList, function(g){ jrPicked = jrPicked === g.key ? null : g.key; renderActiveTab(); }, function(g){ return jrPicked === g.key; });
     renderJourneyChart(jr);
   }
   function renderJourneyChart(jr){
@@ -1500,9 +1516,9 @@
     var order = [], labels = {}, cur = range.from;
     while (cur <= range.to){ var b = bucketDate(cur, jrGran); if (!labels[b.key]){ labels[b.key] = b.label; order.push(b.key); } cur = isoAddDays(cur,1); }
     // the five biggest journeys for the chosen metric (a rate ranks by the volume under it), or the clicked one
-    var rankBy = jrMetric === 'ctr' ? 'send' : (jrMetric === 'stc' ? 'clicks' : jrMetric);
+    var rankBy = METRICS[jrMetric].den || jrMetric;
     var shown = jrPicked ? jrList.filter(function(g){ return g.key === jrPicked; })
-      : jrList.filter(function(g){ return PCT_[jrMetric] ? g[jrMetric] !== null : g[jrMetric] > 0; }).sort(function(a,b){ return b[rankBy] - a[rankBy]; }).slice(0,5);
+      : jrList.filter(function(g){ return g[jrMetric] !== null && g[rankBy] > 0; }).sort(function(a,b){ return b[rankBy] - a[rankBy]; }).slice(0,5);
     var colors = ['#4f8cff','#2fbf8f','#f0a63a','#d9647f','#9b7bf0'];
     var datasets = shown.map(function(g, i){
       var acc = {};
@@ -1510,12 +1526,10 @@
         if (journeyKey(row) !== g.key) return;
         var key = bucketDate(field(row,'date'), jrGran).key;
         if (!labels[key]) return;
-        var a = acc[key] || (acc[key] = { value:0 });
-        if (PCT_[jrMetric]) addPairs(a, row);
-        else a.value += jrMetric === 'send' ? sendOf(row) : metricValue(row, jrMetric);
+        addRow(acc[key] || (acc[key] = newAgg()), row);
       });
       return { label:g.name, borderColor:colors[i], backgroundColor:colors[i], tension:.3, pointRadius: order.length > 45 ? 0 : 3,
-        data: order.map(function(k){ return PCT_[jrMetric] ? (acc[k] ? pctFrom(acc[k], jrMetric) : null) : (acc[k] ? acc[k].value : 0); }) };
+        data: order.map(function(k){ var v = finalize(acc[k] || newAgg())[jrMetric]; return v === null ? (METRICS[jrMetric].den ? null : 0) : v; }) };
     });
     var css = getComputedStyle(document.body);
     var textColor = css.getPropertyValue('--text-dim').trim(), gridColor = css.getPropertyValue('--border').trim();
@@ -1524,29 +1538,11 @@
       type:'line', data:{ labels: order.map(function(k){ return labels[k]; }), datasets: datasets },
       options:{ responsive:true, maintainAspectRatio:false,
         plugins:{ legend:{ display:true, position:'top', labels:{ color:textColor, boxWidth:12, font:{ size:10.5 } } },
-          tooltip:{ callbacks:{ label:function(c){ return c.dataset.label + ': ' + (PCT_[jrMetric] ? fmtPctVal(c.parsed.y) : fmtNum(c.parsed.y)); } } } },
+          tooltip:{ callbacks:{ label:function(c){ return c.dataset.label + ': ' + fmtMetric(jrMetric, c.parsed.y); } } } },
         scales:{ x:{ ticks:{ color:textColor, maxRotation:0, autoSkip:true }, grid:{ display:false } },
                  y:{ ticks:{ color:textColor }, grid:{ color:gridColor }, beginAtZero:true } } }
     });
   }
-  function exportJourneys(){
-    var run = function(){
-      var range = dateRangeFor(dateFilter);
-      var head = ['Journey'].concat(JR_COLS_.map(function(c){ return c[1]; }));
-      var body = jrList.map(function(g){ return [g.name].concat(JR_COLS_.map(function(c){ var v = g[c[0]]; return v === null || v === 0 ? '' : Math.round(v*100)/100; })); });
-      var wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head].concat(body)), 'Journeys');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Line', LINES[lineFilter].label], ['From', jalaaliLabel(range.from)], ['To', jalaaliLabel(range.to)], ['Rows included', 'Channel Type eCRM or Retention']]), 'Filters');
-      XLSX.writeFile(wb, 'medical-journeys-' + lineFilter + '-' + range.from + '_' + range.to + '.xlsx');
-    };
-    if (window.XLSX) return run();
-    var tag = document.createElement('script');
-    tag.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    tag.onload = run;
-    tag.onerror = function(){ setStatus('error', 'Could not load the Excel library'); };
-    document.head.appendChild(tag);
-  }
-
   function switchTab(tab){
     activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.toggle('active', b.dataset.tab === tab); });
@@ -1647,6 +1643,7 @@
   function resetForLineSwitch(){
     RAW = null; TARGETS = null; INPUTS = null; CHANNEL_TYPES = []; anchorISO = null; minISO = null;
     customFrom = null; customTo = null; channelTypeFilter = ''; brandFilter = ''; smFilter = null; jrPicked = null;
+    SERIES.landing.picked = null; SERIES.copies.picked = null;
   }
 
   function load(isManual){
@@ -1699,16 +1696,11 @@
   els.forecastToggle.addEventListener('change', function(){ forecastOn = els.forecastToggle.checked; renderTrend(filteredRows()); });
   document.getElementById('jr-metric').addEventListener('change', function(){ jrMetric = this.value; renderJourneysTab(filteredRows()); });
   document.getElementById('jr-gran').addEventListener('change', function(){ jrGran = this.value; renderJourneysTab(filteredRows()); });
-  document.getElementById('jr-export').addEventListener('click', exportJourneys);
-  els.breakdownDimSelect.addEventListener('change', function(){ breakdownDim = els.breakdownDimSelect.value; renderBreakdown(filteredRows()); });
-  document.querySelectorAll('#breakdown-table th.sortable').forEach(function(th){
-    th.addEventListener('click', function(){
-      var key = th.dataset.sort;
-      if (breakdownSort.key === key) breakdownSort.dir = breakdownSort.dir === 'asc' ? 'desc' : 'asc';
-      else breakdownSort = { key: key, dir: BREAKDOWN_SORT_DEFAULT_DIR_[key] || 'asc' };
-      renderBreakdown(filteredRows());
-    });
+  [['lpMetric','landing','metric'], ['lpGran','landing','gran'], ['cpMetric','copies','metric'], ['cpGran','copies','gran']].forEach(function(x){
+    els[x[0]].addEventListener('change', function(){ SERIES[x[1]][x[2]] = els[x[0]].value; renderActiveTab(); });
   });
+  document.querySelectorAll('.export-btn').forEach(function(b){ b.addEventListener('click', function(){ exportTable(b.dataset.export, b); }); });
+  els.breakdownDimSelect.addEventListener('change', function(){ breakdownDim = els.breakdownDimSelect.value; renderBreakdown(filteredRows()); });
   els.dateFilterSelect.addEventListener('change', function(){ dateFilter = els.dateFilterSelect.value; renderAll(); });
   ['fromY','fromM','fromD'].forEach(function(k){ els[k].addEventListener('change', function(){ onCustomDateChange('from'); }); });
   ['toY','toM','toD'].forEach(function(k){ els[k].addEventListener('change', function(){ onCustomDateChange('to'); }); });
