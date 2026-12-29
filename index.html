@@ -330,6 +330,10 @@
               <th class="num sortable" data-sort="cost">Cost</th>
               <th class="num sortable" data-sort="cpl">CPL</th>
               <th class="num sortable" data-sort="cpo">CPO</th>
+              <th class="num sortable" data-sort="gmv">GMV</th>
+              <th class="num sortable" data-sort="revenue">Revenue</th>
+              <th class="num sortable" data-sort="roi">ROI %</th>
+              <th class="num sortable" data-sort="roas">ROAS %</th>
             </tr></thead>
             <tbody></tbody>
           </table>
@@ -394,7 +398,7 @@
         <div class="chart-wrap" style="height:280px"><canvas id="jr-chart"></canvas></div>
         <div class="table-wrap expanded">
           <table id="jr-table">
-            <thead><tr><th>#</th><th>Journey (campaign)</th><th class="num">Send</th><th class="num">Clicks</th><th class="num">CTR %</th><th class="num">Sessions</th><th class="num">STC %</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPO</th></tr></thead>
+            <thead><tr><th>#</th><th>Journey (campaign)</th><th class="num">Send</th><th class="num">Clicks</th><th class="num">CTR %</th><th class="num">Sessions</th><th class="num">STC %</th><th class="num">Orders</th><th class="num">Cost</th><th class="num">CPO</th><th class="num">GMV</th><th class="num">Revenue</th><th class="num">ROI %</th><th class="num">ROAS %</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -521,7 +525,7 @@
   var forecastOn = false; // the "Forecast" checkbox on the trend chart
   var breakdownDim = 'channelType';
   var breakdownSort = { key: 'cpl', dir: 'asc' }; // default matches the table's old fixed "best CPL first" order
-  var BREAKDOWN_SORT_DEFAULT_DIR_ = { name:'asc', leads:'desc', mql:'desc', orders:'desc', cost:'desc', cpl:'asc', cpo:'asc' };
+  var BREAKDOWN_SORT_DEFAULT_DIR_ = { name:'asc', leads:'desc', mql:'desc', orders:'desc', cost:'desc', cpl:'asc', cpo:'asc', gmv:'desc', revenue:'desc', roi:'desc', roas:'desc' };
   var activeTab = 'overview';
   var charts = { trend: null, breakdown: null, lp: null, cp: null, jr: null };
 
@@ -529,7 +533,35 @@
   var METRIC_LABELS = { cost:'Cost (IRR)', impressions:'Impressions', clicks:'Clicks', sessions:'Sessions',
     leads:'Leads', mql:'MQL', orders:'Orders', sms:'SMS Sent',
     cpl:'CPL', cpo:'CPO', cpmql:'CPMQL',
+    gmv:'GMV (IRR)', revenue:'Revenue (IRR)', roi:'ROI %', roas:'ROAS %',
     send:'Total Send (impr. + SMS)', ctr:'CTR %', stc:'STC %' };
+  // Money: GMV = orders x average order value, Revenue = GMV x revenue share, ROAS = Revenue / Cost, ROI = (Revenue - Cost) / Cost.
+  // Both inputs come from each sheet's "KPI Inputs" tab. null = cannot be calculated, shown as a dash.
+  var INPUTS = null;       // { aov, share } of the line on screen; null = the sheet's script does not send it yet
+  var MONEY_ = { gmv:1, revenue:1, roi:1, roas:1 };
+  var MONEY_PCT_ = { roi:1, roas:1 };
+  function aov_(){ return INPUTS && INPUTS.aov > 0 ? INPUTS.aov : 0; }
+  function share_(){ return INPUTS && INPUTS.share > 0 ? INPUTS.share / 100 : 0; }
+  function moneyOf(orders, cost){
+    var m = { gmv: aov_() && orders ? orders * aov_() : null };
+    m.revenue = m.gmv && share_() ? m.gmv * share_() : null;
+    m.roas = m.revenue && cost ? m.revenue / cost * 100 : null;
+    m.roi = m.roas === null ? null : m.roas - 100;
+    return m;
+  }
+  // Plans follow from the Orders and Budget plans on the Targets tab; get(key) returns those. 0 = no plan.
+  function moneyTarget(key, get){
+    var m = moneyOf(get('orders'), MONEY_PCT_[key] ? get('cost') : 0);
+    return m[key] === null ? 0 : m[key];
+  }
+  function moneyMissing(key, t){
+    if (!INPUTS) return 'KPI Inputs tab not connected: redeploy the sheet script';
+    if (!aov_()) return 'Average order value not set (KPI Inputs tab)';
+    if (key !== 'gmv' && !share_()) return 'Revenue share not set (KPI Inputs tab)';
+    if (!t.orders) return 'No orders in this range';
+    return 'No cost recorded in this range';
+  }
+
   // Rates count only rows that have BOTH numbers, so a send with no click figure does not drag CTR to zero.
   var PCT_ = { ctr:{ num:'clicks', den:'send' }, stc:{ num:'sessions', den:'clicks' } };
   function sendOf(row){ return (field(row,'impressions')||0) + (field(row,'sms')||0); }
@@ -609,6 +641,7 @@
   // spans two months blends them by days (inside one month it is just that month's rate). Shared by periodTargetInfo's "custom" preset and the
   // trend chart's forecast bucket — same math, different callers.
   function targetForDateRange(metricKey, fromISO, toISO){
+    if (MONEY_[metricKey]) return moneyTarget(metricKey, function(k){ return targetForDateRange(k, fromISO, toISO); });
     var isRatio = !!RATIO_DENOM[metricKey];
     var df = dateFromISO(fromISO), dt = dateFromISO(toISO);
     var jf = toJalaali(df.getUTCFullYear(), df.getUTCMonth()+1, df.getUTCDate());
@@ -990,7 +1023,7 @@
     els.brandSelect.value = currentBrand;
 
     if (!els.trendMetricSelect.options.length){
-      ['leads','mql','orders','cost','send','clicks','ctr','sessions','stc','sms','impressions','cpl','cpo','cpmql'].forEach(function(m){
+      ['leads','mql','orders','cost','gmv','revenue','roi','roas','send','clicks','ctr','sessions','stc','sms','impressions','cpl','cpo','cpmql'].forEach(function(m){
         var o = document.createElement('option'); o.value = m; o.textContent = METRIC_LABELS[m];
         els.trendMetricSelect.appendChild(o);
       });
@@ -1017,17 +1050,20 @@
     t.cpl = t.leads ? t.cost/t.leads : 0;
     t.cpo = t.orders ? t.cost/t.orders : 0;
     t.cpmql = t.mql ? t.cost/t.mql : 0;
+    var money = moneyOf(t.orders, t.cost);
+    for (var mk in money) t[mk] = money[mk];
     return t;
   }
 
-  var TARGETABLE_METRICS = { cost:1, impressions:1, clicks:1, sessions:1, leads:1, mql:1, orders:1, sms:1, cpl:1, cpo:1, cpmql:1 };
+  var TARGETABLE_METRICS = { cost:1, impressions:1, clicks:1, sessions:1, leads:1, mql:1, orders:1, sms:1, cpl:1, cpo:1, cpmql:1, gmv:1, revenue:1, roi:1, roas:1 };
 
   function renderTiles(rows){
     var t = computeTotals(rows);
-    var order = ['cost','send','sms','impressions','clicks','ctr','sessions','stc','leads','mql','orders','cpl','cpo','cpmql'];
+    var order = ['cost','gmv','revenue','roi','roas','send','sms','impressions','clicks','ctr','sessions','stc','leads','mql','orders','cpl','cpo','cpmql'];
     els.tiles.innerHTML = '';
     order.forEach(function(k){
       var actual = t[k];
+      if (MONEY_[k]){ moneyTile(k, actual, t); return; }
       var alwaysShow = ['send','clicks','ctr','sessions','stc','orders','cpo'].indexOf(k) !== -1; // the numbers the team always looks for
       var isPct = !!PCT_[k];
       var info = TARGETABLE_METRICS[k] ? periodTargetInfo(k) : null;
@@ -1062,6 +1098,32 @@
       else animateValue(tile.querySelector('.value'), actual, isPct ? fmtPctVal : (isDerived ? fmtRatio : fmtNum));
     });
     animateTileEntrance(els.tiles);
+
+    function moneyTile(k, actual, t){
+      var info = periodTargetInfo(k), target = info ? info.target : 0, missing = actual === null;
+      var tile = document.createElement('div');
+      tile.className = 'tile' + (MONEY_PCT_[k] ? ' derived' : '');
+      var fmt = MONEY_PCT_[k] ? fmtPctVal : fmtNum;
+      var sub = { gmv:'Orders × AOV', revenue:'GMV × revenue share', roi:'(Revenue − Cost) ÷ Cost', roas:'Revenue ÷ Cost' }[k];
+      var html = '<div class="label">'+METRIC_LABELS[k]+'</div><div class="value tabular"></div>';
+      html += '<div class="target-line">' + escapeHtml(missing ? moneyMissing(k, t) : sub) + '</div>';
+      if (target){
+        html += '<div class="target-line">Target ' + fmt(target) + '</div>';
+        if (!missing){
+          if (MONEY_PCT_[k]){
+            var diff = actual - target;
+            html += '<div class="stat-chips"><span class="stat-chip '+(diff >= 0 ? 'good' : 'bad')+'">'+(diff>=0?'+':'')+diff.toFixed(1)+' pt</span></div>';
+          } else {
+            var attain = actual / target;
+            html += '<div class="stat-chips">' + statChip('Attain', attain) + '<span class="stat-chip neutral">Var '+(attain>=1?'+':'')+Math.round((attain-1)*100)+'%</span></div>';
+          }
+        }
+      }
+      tile.innerHTML = html;
+      els.tiles.appendChild(tile);
+      if (missing) tile.querySelector('.value').textContent = '—';
+      else animateValue(tile.querySelector('.value'), actual, fmt);
+    }
   }
 
   // Buckets a date into a daily/weekly/monthly/yearly key+label. Weekly reuses the same Jalali
@@ -1085,6 +1147,7 @@
   // month target as-is; yearly sums (or, for ratios, re-derives from summed cost/denominator)
   // across all 12 months.
   function bucketTargetFor(bucket, metricKey, isRatio){
+    if (MONEY_[metricKey]) return moneyTarget(metricKey, function(k){ return bucketTargetFor(bucket, k, false); });
     if (bucket.type === 'yearly'){
       if (isRatio){
         var cs=0, ds=0;
@@ -1119,7 +1182,10 @@
       var b = bucketDate(d, trendGranularity);
       var bucket = buckets[b.key];
       if (!bucket) return; // outside the selected range
-      if (PCT_[trendMetric]){
+      if (MONEY_[trendMetric]){
+        bucket.cost += metricValue(row,'cost');
+        bucket.count += metricValue(row,'orders');
+      } else if (PCT_[trendMetric]){
         addPairs(bucket, row);
       } else if (trendMetric === 'send'){
         bucket.value += sendOf(row);
@@ -1138,7 +1204,7 @@
     order.forEach(function(key){
       var b = buckets[key];
       labels.push(b.label);
-      values.push(PCT_[trendMetric] ? pctFrom(b, trendMetric) : (isRatioMetric ? (b.count ? Math.round(b.cost/b.count) : 0) : b.value));
+      values.push(MONEY_[trendMetric] ? moneyOf(b.count, b.cost)[trendMetric] : PCT_[trendMetric] ? pctFrom(b, trendMetric) : (isRatioMetric ? (b.count ? Math.round(b.cost/b.count) : 0) : b.value));
       if (isTargetable) targetValues.push(bucketTargetFor(b, trendMetric, isRatioMetric));
     });
     // Forecast (checkbox, top right of the chart): ONE extra bucket after the real ones — the next week. Actual/Target stay null there (Chart.js breaks the line on
@@ -1146,7 +1212,7 @@
     // metrics that have a plan, on the Weekly chart; when it's on but there's nothing to forecast from (no
     // plan entered), the reason is shown next to it instead of silently drawing nothing.
     var forecastValues = null;
-    var canForecast = !!TARGETABLE_METRICS[trendMetric] && !!FORECAST_GRANULARITIES_[trendGranularity];
+    var canForecast = !MONEY_[trendMetric] && !!TARGETABLE_METRICS[trendMetric] && !!FORECAST_GRANULARITIES_[trendGranularity];
     els.forecastToggle.disabled = !canForecast;
     els.forecastToggleLabel.classList.toggle('disabled', !canForecast);
     els.forecastToggleLabel.title = canForecast ? '' : 'Forecast is available on the Weekly chart, for metrics that have a plan (target)';
@@ -1171,13 +1237,13 @@
     var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
     var faint = getComputedStyle(document.body).getPropertyValue('--text-faint').trim();
     var warn = getComputedStyle(document.body).getPropertyValue('--warn').trim();
-    var fmtLabel = PCT_[trendMetric] ? fmtPctVal : (isRatioMetric ? fmtRatio : fmtNum);
+    var fmtLabel = (PCT_[trendMetric] || MONEY_PCT_[trendMetric]) ? fmtPctVal : (isRatioMetric ? fmtRatio : fmtNum);
     // A 1-2 point range (e.g. "Last day with data") renders as a near-invisible dot at the default
     // radius — size points up so a sparse range is still clearly visible, not just technically present.
     // Markers fade out only past a genuinely dense range (60+ points, e.g. daily-granularity QTD).
     var pointRadius = labels.length<=2 ? 7 : (labels.length>60 ? 0 : 2);
     var showLabels = labels.length <= 60; // just controls top padding headroom below
-    var hasTarget = targetValues.some(function(v){ return v!=null && v>0; });
+    var hasTarget = targetValues.some(function(v){ return !!v; });
     var datasets = [{ label:'Actual', data: values, borderColor: accent, backgroundColor: accent+'33',
       fill: true, tension: .3, pointRadius: pointRadius }];
     if (hasTarget){
@@ -1242,6 +1308,8 @@
       g.ctr = pctFrom(g, 'ctr'); g.stc = pctFrom(g, 'stc');
       g.cpl = g.leads ? g.cost/g.leads : 0;
       g.cpo = g.orders ? g.cost/g.orders : 0;
+      var money = moneyOf(g.orders, g.cost);
+      for (var mk in money) g[mk] = money[mk];
       g.sessLead = g.sessions ? g.leads/g.sessions : 0;
       g.mqlOrder = g.mql ? g.orders/g.mql : 0;
       return g;
@@ -1301,6 +1369,11 @@
     });
   }
 
+  function moneyCells(g){
+    return '<td class="num">'+(g.gmv === null ? '—' : fmtNum(g.gmv))+'</td><td class="num">'+(g.revenue === null ? '—' : fmtNum(g.revenue))+'</td>'+
+      '<td class="num">'+fmtPctVal(g.roi)+'</td><td class="num">'+fmtPctVal(g.roas)+'</td>';
+  }
+
   function renderBreakdown(rows){
     var list = sortBreakdownList(computeGroupStats(rows, function(row){ return groupKey(row, breakdownDim); }));
     var tbody = document.querySelector('#breakdown-table tbody');
@@ -1313,7 +1386,8 @@
         '<td class="num">'+fmtCount(g.sessions)+'</td><td class="num">'+fmtPctVal(g.stc)+'</td>'+
         '<td class="num">'+fmtNum(g.leads)+'</td><td class="num">'+fmtNum(g.mql)+'</td>'+
         '<td class="num">'+fmtNum(g.orders)+'</td><td class="num">'+fmtNum(g.cost)+'</td>'+
-        '<td class="num">'+fmtRatio(g.cpl)+'</td><td class="num">'+fmtRatio(g.cpo)+'</td>';
+        '<td class="num">'+fmtRatio(g.cpl)+'</td><td class="num">'+fmtRatio(g.cpo)+'</td>'+
+        moneyCells(g);
       tbody.appendChild(tr);
     });
     updateBreakdownHeaderIndicators();
@@ -1377,7 +1451,7 @@
 
   // ---------- Journeys: eCRM / Retention rows, one journey per campaign name (any case) ----------
   var jrMetric = 'orders', jrGran = 'daily', jrPicked = null, jrList = [];
-  var JR_COLS_ = [['send','Send'],['clicks','Clicks'],['ctr','CTR %'],['sessions','Sessions'],['stc','STC %'],['orders','Orders'],['cost','Cost'],['cpo','CPO']];
+  var JR_COLS_ = [['send','Send'],['clicks','Clicks'],['ctr','CTR %'],['sessions','Sessions'],['stc','STC %'],['orders','Orders'],['cost','Cost'],['cpo','CPO'],['gmv','GMV'],['revenue','Revenue'],['roi','ROI %'],['roas','ROAS %']];
   function isJourneyRow(row){ var k = chanKey(field(row,'channelType')); return k === 'ecrm' || k === 'retention'; }
   function journeyKey(row){ return String(field(row,'campaign') || '').trim().toLowerCase() || '(no journey named)'; }
   function journeyStats(rows){
@@ -1392,10 +1466,12 @@
     return Object.keys(groups).map(function(k){
       var g = groups[k];
       g.ctr = pctFrom(g, 'ctr'); g.stc = pctFrom(g, 'stc'); g.cpo = g.orders && g.cost ? g.cost/g.orders : 0;
+      var money = moneyOf(g.orders, g.cost);
+      for (var mk in money) g[mk] = money[mk];
       return g;
     }).sort(function(a,b){ return (b.orders - a.orders) || (b.send - a.send); });
   }
-  function jrCell(k, g){ return PCT_[k] ? fmtPctVal(g[k]) : fmtCount(g[k]); }
+  function jrCell(k, g){ return (PCT_[k] || MONEY_PCT_[k]) ? fmtPctVal(g[k]) : fmtCount(g[k]); }
   function renderJourneysTab(rows){
     var jr = rows.filter(isJourneyRow);
     jrList = journeyStats(jr);
@@ -1559,6 +1635,7 @@
     });
 
     CHANNEL_TYPES = payload.channelTypes || [];
+    INPUTS = payload.inputs || null;
 
     renderFilterOptions();
     refreshSourceMedium();
@@ -1568,7 +1645,7 @@
   // Switching lines swaps the entire dataset out from under the page — nothing from the old line's
   // data/targets/channel list is valid for the new one, so every derived bit of state resets.
   function resetForLineSwitch(){
-    RAW = null; TARGETS = null; CHANNEL_TYPES = []; anchorISO = null; minISO = null;
+    RAW = null; TARGETS = null; INPUTS = null; CHANNEL_TYPES = []; anchorISO = null; minISO = null;
     customFrom = null; customTo = null; channelTypeFilter = ''; brandFilter = ''; smFilter = null; jrPicked = null;
   }
 
